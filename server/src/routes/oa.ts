@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { Prisma } from '@prisma/client';
 import { prisma } from '../prisma.js';
 import { asyncHandler, HttpError } from '../lib/asyncHandler.js';
+import { contentDispositionAttachment } from '../lib/filename.js';
 import { requireAuth } from '../middleware/auth.js';
 import { isValidDateString } from '../lib/dailyPicks.js';
 import {
@@ -427,6 +428,53 @@ oaRouter.delete(
     await prisma.oaHoliday.delete({ where: { id } });
     await logAction(operatorName(req), 'delete', 'holiday', id, '删除假期');
     res.json({ ok: true });
+  }),
+);
+
+// ---- 导出节假日 JSON（任何登录用户可导出，只读） ----
+
+const hongKongDay = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Asia/Hong_Kong',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
+
+function todayHongKong(): string {
+  return hongKongDay.format(new Date());
+}
+
+function addMonthsToDateKey(dateKey: string, months: number): string {
+  const [year, month, day] = dateKey.split('-').map(Number);
+  const target = new Date(year, month - 1 + months, 1);
+  const lastDay = new Date(target.getFullYear(), target.getMonth() + 1, 0).getDate();
+  const clampedDay = Math.min(day, lastDay);
+  return `${target.getFullYear()}-${`${target.getMonth() + 1}`.padStart(2, '0')}-${`${clampedDay}`.padStart(2, '0')}`;
+}
+
+oaRouter.get(
+  '/holidays/export',
+  asyncHandler(async (req, res) => {
+    const range = req.query.range === undefined ? '12m' : req.query.range;
+    if (range !== '6m' && range !== '12m') {
+      throw new HttpError(400, '范围参数无效，仅支持 6m 或 12m', 'BAD_REQUEST');
+    }
+    const from = todayHongKong();
+    const to = addMonthsToDateKey(from, range === '6m' ? 6 : 12);
+    const rows = await prisma.oaHoliday.findMany({
+      where: { date: { gte: from, lte: to } },
+      orderBy: [{ date: 'asc' }, { region: 'asc' }],
+    });
+    const holidays = rows.map((h) => {
+      const { date, region, name, isWorkday, source } = mapHoliday(h);
+      return { date, region, name, isWorkday, source };
+    });
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.setHeader(
+      'Content-Disposition',
+      contentDispositionAttachment(`holidays-${from}-${range}.json`),
+    );
+    res.json({ from, to, count: holidays.length, holidays });
   }),
 );
 

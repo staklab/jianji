@@ -19,7 +19,7 @@ import {
   X,
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
-import { api } from '../../lib/api';
+import { api, downloadFromApi } from '../../lib/api';
 import { useAuthStore } from '../../store/auth';
 import { useUiStore } from '../../store/ui';
 import { Modal } from '../../components/Modal';
@@ -291,6 +291,8 @@ export function OaPage() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [view, setView] = useState<DashboardView>('calendar');
+  const [exportRange, setExportRange] = useState<'6m' | '12m'>('12m');
+  const [exportingHolidays, setExportingHolidays] = useState(false);
 
   const [selectedDate, setSelectedDate] = useState(() => todayShanghai());
   const [monthCursor, setMonthCursor] = useState(() => {
@@ -820,6 +822,17 @@ export function OaPage() {
     );
   };
 
+  const exportHolidays = async () => {
+    setExportingHolidays(true);
+    try {
+      await downloadFromApi(`/oa/holidays/export?range=${exportRange}`);
+    } catch (err) {
+      showToast(oaErrorMessage(err), 'error');
+    } finally {
+      setExportingHolidays(false);
+    }
+  };
+
   const downloadPersonalReport = () => {
     if (!data) return;
     const stat = stats.find((s) => s.employeeId === Number(reportEmployeeId));
@@ -1162,18 +1175,36 @@ export function OaPage() {
               </>
             ) : null}
             {view === 'calendar' ? (
-              <select
-                value={calendarRegionFilter}
-                onChange={(e) => setCalendarRegionFilter(e.target.value as CalendarRegionFilter)}
-                className={fieldSmCls}
-                aria-label="地区筛选"
-              >
-                {calendarRegionOptions.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
+              <>
+                <select
+                  value={calendarRegionFilter}
+                  onChange={(e) => setCalendarRegionFilter(e.target.value as CalendarRegionFilter)}
+                  className={fieldSmCls}
+                  aria-label="地区筛选"
+                >
+                  {calendarRegionOptions.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={exportRange}
+                  onChange={(e) => setExportRange(e.target.value as '6m' | '12m')}
+                  className={fieldSmCls}
+                  aria-label="导出范围"
+                >
+                  <option value="6m">半年</option>
+                  <option value="12m">一年</option>
+                </select>
+                <button
+                  onClick={() => void exportHolidays()}
+                  className={btnGhostCls}
+                  disabled={exportingHolidays}
+                >
+                  <Download size={15} /> 导出 JSON
+                </button>
+              </>
             ) : null}
             {isAdmin ? (
               <>
