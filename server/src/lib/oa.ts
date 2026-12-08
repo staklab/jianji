@@ -1,5 +1,6 @@
 // 2dqy-oa 假期管理业务逻辑移植（来源：/Volumes/ssd-bob/code/2dqy-oa/lib/*）。
 // 口径照搬来源，不得改动；唯一改动是「当年/当月/今天」一律按 Asia/Shanghai 取。
+// 2026-12-08 主动偏离：休假新增「自定义小时」单位（同日、0.5 小时步进、按 小时/8 折算天数），其余口径不变。
 // 来源的共用写入密码机制已废弃：写入权限由 Workloom JWT + ADMIN 角色控制。
 
 export const leaveTypes = ['personal', 'adjusted', 'comp', 'annual'] as const;
@@ -13,12 +14,13 @@ export const leaveTypeLabels: Record<LeaveType, string> = {
   annual: '年假',
 };
 
-export const leaveUnits = ['full', 'am', 'pm'] as const;
+export const leaveUnits = ['full', 'am', 'pm', 'hours'] as const;
 export type LeaveUnit = (typeof leaveUnits)[number];
 export const leaveUnitLabels: Record<LeaveUnit, string> = {
   full: '全天',
   am: '上午半天',
   pm: '下午半天',
+  hours: '自定义小时',
 };
 
 export const OVERTIME_HOURS_PER_COMP_DAY = 8;
@@ -212,12 +214,30 @@ export function calculateLeaveDays(
   unit: LeaveUnit,
   holidayDates: Set<string>,
   workdayDates: Set<string>,
+  hours?: number,
 ) {
   const start = parseDateKey(startDate);
   const end = parseDateKey(endDate);
 
   if (start > end) {
     throw new Error('休假结束日期不能早于开始日期');
+  }
+
+  if (unit !== 'hours' && hours !== undefined) {
+    throw new Error('只有自定义小时可以填写小时数');
+  }
+  if (unit === 'hours') {
+    if (hours === undefined) {
+      throw new Error('请填写自定义小时数');
+    }
+    if (
+      !Number.isFinite(hours) ||
+      hours <= 0 ||
+      hours > 24 ||
+      Math.abs(hours * 2 - Math.round(hours * 2)) > 1e-9
+    ) {
+      throw new Error('自定义小时数须为 0.5 的倍数，且不超过 24 小时');
+    }
   }
 
   let workdays = 0;
@@ -239,7 +259,11 @@ export function calculateLeaveDays(
   }
 
   if (startDate !== endDate) {
-    throw new Error('半天假只支持选择同一天');
+    throw new Error(unit === 'hours' ? '自定义小时只支持选择同一天' : '半天假只支持选择同一天');
+  }
+
+  if (unit === 'hours') {
+    return hours! / OVERTIME_HOURS_PER_COMP_DAY;
   }
 
   return 0.5;

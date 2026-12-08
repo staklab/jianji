@@ -855,6 +855,16 @@ const exactEn: Record<string, string> = {
   '手动假日': "Manual holiday",
   '上午半天': "Morning half day",
   '下午半天': "Afternoon half day",
+  '自定义小时': 'Custom hours',
+  '自定义小时数': 'Leave hours',
+  '自定义小时快捷选项': 'Custom hours quick options',
+  '请填写自定义小时数': 'Please fill in the custom hours',
+  '自定义小时数须为 0.5 的倍数，且不超过 24 小时':
+    'Custom hours must be in 0.5-hour increments and no more than 24 hours',
+  '自定义小时只支持选择同一天': 'Custom hours can only be selected for a single day',
+  '自定义小时数无效': 'Invalid custom hours',
+  '按 8 小时折算 1 天，支持输入半小时。':
+    'Converted at 8 hours = 1 day; half hours are supported.',
   '上月': "Previous month",
   '下月': "Next month",
   '今日': "Today",
@@ -942,8 +952,10 @@ const exactEn: Record<string, string> = {
   '下载模板': "Download template",
   '选择 Excel 文件': "Choose an Excel file",
   '模板字段：姓名、开始日期、结束日期、单位、类型': "Template columns: Name, Start date, End date, Unit, Type",
-  '模板字段：姓名、开始日期、结束日期、单位、类型。单位填写“全天 / 上午半天 / 下午半天”，类型填写“请假 / 调假 / 调休 / 年假 / 自动扣假”。': "Template columns: Name, Start date, End date, Unit, Type. Unit: “Full day / Morning half day / Afternoon half day”; Type: “Personal / Adjusted / Comp / Annual / Auto deduct”.",
-  '单位填写“全天 / 上午半天 / 下午半天”，类型填写“请假 / 调假 / 调休 / 年假 / 自动扣假”。': "Unit: “Full day / Morning half day / Afternoon half day”; Type: “Personal / Adjusted / Comp / Annual / Auto deduct”.",
+  '模板字段：姓名、开始日期、结束日期、单位、类型。单位填写“全天 / 上午半天 / 下午半天 / 自定义小时数（填数字或 2h）”，类型填写“请假 / 调假 / 调休 / 年假 / 自动扣假”。':
+    'Template columns: Name, Start date, End date, Unit, Type. Unit: “Full day / Morning half day / Afternoon half day / custom hours (a number or 2h)”; Type: “Personal / Adjusted / Comp / Annual / Auto deduct”.',
+  '单位填写“全天 / 上午半天 / 下午半天 / 自定义小时数（填数字或 2h）”，类型填写“请假 / 调假 / 调休 / 年假 / 自动扣假”。':
+    'Unit: “Full day / Morning half day / Afternoon half day / custom hours (a number or 2h)”; Type: “Personal / Adjusted / Comp / Annual / Auto deduct”.',
   '确认导入': "Confirm import",
   '失败行：': "Failed rows:",
   '仅支持 .xlsx 文件': "Only .xlsx files are supported",
@@ -1055,6 +1067,7 @@ const textPatterns: Array<[RegExp, (match: RegExpMatchArray) => string]> = [
   [/^当前版本：(.+)·最新版本：(.+)·(.+)$/, (m) => `Current version: ${m[1]} · Latest version: ${m[2]} · ${translateText(m[3])}`],
   [/^(\d+) 分钟前$/, (m) => `${m[1]} minutes ago`],
   [/^(\d+) 小时前$/, (m) => `${m[1]} hours ago`],
+  [/^(\d+(?:\.\d+)?) 小时$/, (m) => `${m[1]} hours`],
   [/^(\d+) 天前$/, (m) => `${m[1]} days ago`],
   [/^IP (.+)$/, (m) => `IP ${m[1]}`],
   [/^登录 (.+)$/, (m) => `Login ${m[1]}`],

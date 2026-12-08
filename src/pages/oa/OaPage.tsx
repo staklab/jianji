@@ -26,7 +26,7 @@ import { Modal } from '../../components/Modal';
 
 type LeaveType = 'personal' | 'adjusted' | 'comp' | 'annual';
 type LeaveTypeInput = LeaveType | 'auto';
-type LeaveUnit = 'full' | 'am' | 'pm';
+type LeaveUnit = 'full' | 'am' | 'pm' | 'hours';
 type HolidayRegion = 'mainland' | 'hongkong' | 'both' | 'manual';
 type DashboardView = 'calendar' | 'employees' | 'maintenance';
 type CalendarRegionFilter = 'all' | 'mainland' | 'hongkong';
@@ -132,6 +132,7 @@ interface ImportPreviewRow {
   startDate: string;
   endDate: string;
   unit: string;
+  hours?: number;
   type: string;
   problem: string | null;
 }
@@ -157,6 +158,7 @@ const leaveUnitLabels: Record<LeaveUnit, string> = {
   full: '全天',
   am: '上午半天',
   pm: '下午半天',
+  hours: '自定义小时',
 };
 
 const holidayRegionLabels: Record<HolidayRegion, string> = {
@@ -282,6 +284,62 @@ function cn(...parts: Array<string | false | null | undefined>): string {
   return parts.filter(Boolean).join(' ');
 }
 
+function isValidLeaveHours(value: string): boolean {
+  const hours = Number(value);
+  return (
+    Number.isFinite(hours) &&
+    hours > 0 &&
+    hours <= 24 &&
+    Math.abs(hours * 2 - Math.round(hours * 2)) < 1e-9
+  );
+}
+
+function LeaveHoursInput({
+  id,
+  value,
+  onChange,
+}: {
+  id: string;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <div className="grid gap-2">
+      <label htmlFor={id} className="text-xs font-medium text-text-secondary">
+        自定义小时数
+      </label>
+      <input
+        id={id}
+        type="number"
+        min="0.5"
+        max="24"
+        step="0.5"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className={fieldCls}
+      />
+      <div className="flex flex-wrap gap-1.5" aria-label="自定义小时快捷选项">
+        {overtimeQuickHours.map((quickHours) => (
+          <button
+            key={quickHours}
+            type="button"
+            onClick={() => onChange(`${quickHours}`)}
+            className={cn(
+              'rounded-lg border px-2.5 py-1.5 text-xs hover:bg-black/5',
+              value === `${quickHours}`
+                ? 'border-liquid-indigo bg-indigo-50 text-liquid-indigo'
+                : 'border-black/10 bg-white text-text-secondary',
+            )}
+          >
+            {quickHours} 小时
+          </button>
+        ))}
+      </div>
+      <p className="text-xs text-text-secondary">按 8 小时折算 1 天，支持输入半小时。</p>
+    </div>
+  );
+}
+
 export function OaPage() {
   const showToast = useUiStore((s) => s.showToast);
   const user = useAuthStore((s) => s.user);
@@ -326,6 +384,7 @@ export function OaPage() {
     employeeId: '',
     type: 'auto' as LeaveTypeInput,
     unit: 'full' as LeaveUnit,
+    hours: '2',
     startDate: '',
     endDate: '',
   });
@@ -559,6 +618,14 @@ export function OaPage() {
       showToast('请先填写开始和结束日期', 'error');
       return;
     }
+    if (leaveForm.unit === 'hours' && leaveForm.startDate !== leaveForm.endDate) {
+      showToast('自定义小时只支持选择同一天', 'error');
+      return;
+    }
+    if (leaveForm.unit === 'hours' && !isValidLeaveHours(leaveForm.hours)) {
+      showToast('自定义小时数须为 0.5 的倍数，且不超过 24 小时', 'error');
+      return;
+    }
     setSaving('leave');
     try {
       const ok = await runWrite(
@@ -567,6 +634,7 @@ export function OaPage() {
             employeeId: Number(leaveForm.employeeId),
             type: leaveForm.type,
             unit: leaveForm.unit,
+            ...(leaveForm.unit === 'hours' ? { hours: Number(leaveForm.hours) } : {}),
             startDate: leaveForm.startDate,
             endDate: leaveForm.endDate,
           }),
@@ -721,6 +789,7 @@ export function OaPage() {
       employeeId: number;
       type: LeaveType;
       unit: LeaveUnit;
+      hours?: number;
       startDate: string;
       endDate: string;
     },
@@ -976,9 +1045,12 @@ export function OaPage() {
         下午半天: 'pm',
         上午: 'am',
         下午: 'pm',
+        自定义小时: 'hours',
+        自訂小時: 'hours',
         full: 'full',
         am: 'am',
         pm: 'pm',
+        hours: 'hours',
       };
       const typeMap: Record<string, string> = {
         请假: 'personal',
@@ -1000,7 +1072,12 @@ export function OaPage() {
         const name = String(cells[nameIdx] ?? '').trim();
         const startDate = parseExcelDate(cells[startIdx]);
         const endDate = parseExcelDate(cells[endIdx]);
-        const unit = unitMap[String(cells[unitIdx] ?? '').trim()] ?? '';
+        const rawUnit = String(cells[unitIdx] ?? '').trim();
+        const hoursMatch = rawUnit.match(
+          /^(?:自定义小时|自訂小時)?\s*(\d+(?:\.\d+)?)\s*(?:h|小时|小時)?$/i,
+        );
+        const unit = hoursMatch ? 'hours' : (unitMap[rawUnit] ?? '');
+        const hours = hoursMatch ? Number(hoursMatch[1]) : undefined;
         const type = typeMap[String(cells[typeIdx] ?? '').trim()] ?? '';
         let problem: string | null = null;
         if (!name) problem = '姓名为空';
@@ -1008,8 +1085,21 @@ export function OaPage() {
         else if (!startDate || !endDate) problem = '日期无效';
         else if (startDate > endDate) problem = '开始日期不能晚于结束日期';
         else if (!unit) problem = '单位无效';
-        else if (!type) problem = '类型无效';
-        rows.push({ row: rowNo, name, startDate: startDate ?? '', endDate: endDate ?? '', unit, type, problem });
+        else if (unit === 'hours' && (hours === undefined || !isValidLeaveHours(`${hours}`))) {
+          problem = '自定义小时数无效';
+        } else if (unit === 'hours' && startDate !== endDate) {
+          problem = '自定义小时只支持选择同一天';
+        } else if (!type) problem = '类型无效';
+        rows.push({
+          row: rowNo,
+          name,
+          startDate: startDate ?? '',
+          endDate: endDate ?? '',
+          unit,
+          hours,
+          type,
+          problem,
+        });
       }
       setImportRows(rows);
       setImportFileName(file.name);
@@ -1037,6 +1127,7 @@ export function OaPage() {
           startDate: r.startDate,
           endDate: r.endDate,
           unit: r.unit,
+          ...(r.hours !== undefined ? { hours: r.hours } : {}),
           type: r.type,
         })),
       });
@@ -1338,6 +1429,7 @@ export function OaPage() {
                             <option value="full">全天</option>
                             <option value="am">上午半天</option>
                             <option value="pm">下午半天</option>
+                            <option value="hours">自定义小时</option>
                           </select>
                         </div>
                         <div className="grid grid-cols-2 gap-2">
@@ -1360,6 +1452,13 @@ export function OaPage() {
                             aria-label="结束日期"
                           />
                         </div>
+                        {leaveForm.unit === 'hours' ? (
+                          <LeaveHoursInput
+                            id="leave-hours"
+                            value={leaveForm.hours}
+                            onChange={(hours) => setLeaveForm((f) => ({ ...f, hours }))}
+                          />
+                        ) : null}
                         <button
                           onClick={() => void submitLeave()}
                           disabled={saving === 'leave'}
@@ -1458,7 +1557,7 @@ export function OaPage() {
                       <SectionHeading title="导入休假" subtitle="模板字段：姓名、开始日期、结束日期、单位、类型" />
                       <div className="grid gap-2">
                         <p className="text-xs leading-5 text-text-secondary">
-                          单位填写“全天 / 上午半天 / 下午半天”，类型填写“请假 / 调假 / 调休 / 年假 /
+                          单位填写“全天 / 上午半天 / 下午半天 / 自定义小时数（填数字或 2h）”，类型填写“请假 / 调假 / 调休 / 年假 /
                           自动扣假”。
                         </p>
                         <div className="flex flex-wrap gap-2">
@@ -1898,7 +1997,7 @@ export function OaPage() {
         <div className="space-y-4">
           <p className="text-xs leading-5 text-text-secondary">
             模板字段：姓名、开始日期、结束日期、单位、类型。单位填写“全天 / 上午半天 /
-            下午半天”，类型填写“请假 / 调假 / 调休 / 年假 / 自动扣假”。
+            下午半天 / 自定义小时数（填数字或 2h）”，类型填写“请假 / 调假 / 调休 / 年假 / 自动扣假”。
           </p>
           <div className="flex flex-wrap items-center gap-2">
             <button onClick={downloadImportTemplate} className={btnGhostCls}>
@@ -1956,6 +2055,9 @@ export function OaPage() {
                         <td className="px-2 py-1.5">{row.endDate}</td>
                         <td className="px-2 py-1.5">
                           {row.unit ? leaveUnitLabels[row.unit as LeaveUnit] ?? row.unit : ''}
+                          {row.unit === 'hours' && row.hours !== undefined
+                            ? ` (${row.hours}h)`
+                            : ''}
                         </td>
                         <td className="px-2 py-1.5">
                           {row.type === 'auto'
@@ -2998,6 +3100,7 @@ function EditLeaveModal({
     employeeId: number;
     type: LeaveType;
     unit: LeaveUnit;
+    hours?: number;
     startDate: string;
     endDate: string;
   }) => void;
@@ -3006,6 +3109,9 @@ function EditLeaveModal({
   const [employeeId, setEmployeeId] = useState(String(record.employeeId));
   const [type, setType] = useState<LeaveType>(record.type);
   const [unit, setUnit] = useState<LeaveUnit>(record.unit);
+  const [hours, setHours] = useState(
+    record.unit === 'hours' ? `${record.days * OVERTIME_HOURS_PER_COMP_DAY}` : '2',
+  );
   const [startDate, setStartDate] = useState(record.startDate);
   const [endDate, setEndDate] = useState(record.endDate);
 
@@ -3018,7 +3124,22 @@ function EditLeaveModal({
       showToast('请先填写开始和结束日期', 'error');
       return;
     }
-    onSave({ employeeId: Number(employeeId), type, unit, startDate, endDate });
+    if (unit === 'hours' && startDate !== endDate) {
+      showToast('自定义小时只支持选择同一天', 'error');
+      return;
+    }
+    if (unit === 'hours' && !isValidLeaveHours(hours)) {
+      showToast('自定义小时数须为 0.5 的倍数，且不超过 24 小时', 'error');
+      return;
+    }
+    onSave({
+      employeeId: Number(employeeId),
+      type,
+      unit,
+      ...(unit === 'hours' ? { hours: Number(hours) } : {}),
+      startDate,
+      endDate,
+    });
   };
 
   return (
@@ -3057,6 +3178,7 @@ function EditLeaveModal({
             <option value="full">全天</option>
             <option value="am">上午半天</option>
             <option value="pm">下午半天</option>
+            <option value="hours">自定义小时</option>
           </select>
         </div>
         <div className="grid grid-cols-2 gap-2">
@@ -3075,6 +3197,9 @@ function EditLeaveModal({
             aria-label="结束日期"
           />
         </div>
+        {unit === 'hours' ? (
+          <LeaveHoursInput id="edit-leave-hours" value={hours} onChange={setHours} />
+        ) : null}
         <div className="flex justify-end gap-2">
           <button onClick={onClose} className={btnGhostCls}>
             取消

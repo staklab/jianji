@@ -83,10 +83,21 @@ const holidaySchema = z.object({
 
 const leaveTypeInputOptions = [...leaveTypes, 'auto'] as const;
 
+const leaveHoursSchema = z
+  .number()
+  .finite('自定义小时数无效')
+  .positive('自定义小时数必须大于 0')
+  .max(24, '自定义小时数不能超过 24 小时')
+  .refine(
+    (value) => Math.abs(value * 2 - Math.round(value * 2)) < 1e-9,
+    '自定义小时数须为 0.5 的倍数',
+  );
+
 const leaveRecordSchema = z.object({
   employeeId: z.number().int().positive('请选择员工'),
   type: z.enum(leaveTypeInputOptions),
   unit: z.enum(leaveUnits),
+  hours: leaveHoursSchema.optional(),
   startDate: dateString,
   endDate: dateString,
 });
@@ -95,6 +106,7 @@ const leavePatchSchema = z.object({
   employeeId: z.number().int().positive('请选择员工').optional(),
   type: z.enum(leaveTypes).optional(),
   unit: z.enum(leaveUnits).optional(),
+  hours: leaveHoursSchema.optional(),
   startDate: dateString.optional(),
   endDate: dateString.optional(),
 });
@@ -123,6 +135,7 @@ const importRowSchema = z.object({
   startDate: z.string(),
   endDate: z.string(),
   unit: z.string(),
+  hours: z.number().finite().optional(),
   type: z.string(),
 });
 
@@ -297,12 +310,62 @@ async function loadOaData(withLogs: boolean) {
   return { employees, holidays, records, holidayWorkRecords, memos, stats, logRows };
 }
 
-function calcDaysOr400(startDate: string, endDate: string, unit: LeaveUnit, holidays: Holiday[]) {
+function calcDaysOr400(
+  startDate: string,
+  endDate: string,
+  unit: LeaveUnit,
+  holidays: Holiday[],
+  hours?: number,
+) {
   try {
-    return calculateLeaveDays(startDate, endDate, unit, getHolidayDateSet(holidays), getWorkdayDateSet(holidays));
+    return calculateLeaveDays(
+      startDate,
+      endDate,
+      unit,
+      getHolidayDateSet(holidays),
+      getWorkdayDateSet(holidays),
+      hours,
+    );
   } catch (error) {
     throw badRequest(error instanceof Error ? error.message : '休假天数计算失败');
   }
+}
+
+function resolveLeaveHours(
+  unit: LeaveUnit,
+  hours: number | undefined,
+  existing?: { unit: string; days: number },
+): number | undefined {
+  if (unit !== 'hours') {
+    if (hours !== undefined) {
+      throw badRequest('只有自定义小时可以填写小时数');
+    }
+    return undefined;
+  }
+  if (hours !== undefined) return hours;
+  if (existing?.unit === 'hours') {
+    return Number(existing.days) * OVERTIME_HOURS_PER_COMP_DAY;
+  }
+  throw badRequest('请填写自定义小时数');
+}
+
+function parseImportLeaveUnit(row: { unit: string; hours?: number }): {
+  unit: LeaveUnit;
+  hours?: number;
+} {
+  const raw = row.unit.trim();
+  const match = raw.match(/^(?:自定义小时|自訂小時)?\s*(\d+(?:\.\d+)?)\s*(?:h|小时|小時)?$/i);
+  if (match) {
+    if (row.hours !== undefined) {
+      throw new Error('单位已包含小时数，不要重复填写');
+    }
+    return { unit: 'hours', hours: Number(match[1]) };
+  }
+  if (!(leaveUnits as readonly string[]).includes(raw)) {
+    throw new Error(`单位无效：${row.unit}`);
+  }
+  const unit = raw as LeaveUnit;
+  return { unit, hours: resolveLeaveHours(unit, row.hours) };
 }
 
 // ---- 仪表盘 ----
@@ -541,7 +604,8 @@ oaRouter.post(
     assertOaAdmin(req);
     const body = leaveRecordSchema.parse(req.body);
     const data = await loadOaData(false);
-    const days = calcDaysOr400(body.startDate, body.endDate, body.unit, data.holidays);
+    const hours = resolveLeaveHours(body.unit, body.hours);
+    const days = calcDaysOr400(body.startDate, body.endDate, body.unit, data.holidays, hours);
     if (days <= 0) {
       throw badRequest('所选日期不包含可扣假的工作日');
     }
@@ -615,7 +679,11 @@ oaRouter.patch(
     const startDate = body.startDate ?? existing.startDate;
     const endDate = body.endDate ?? existing.endDate;
     const data = await loadOaData(false);
-    const days = calcDaysOr400(startDate, endDate, unit, data.holidays);
+    const hours = resolveLeaveHours(unit, body.hours, {
+      unit: existing.unit,
+      days: Number(existing.days),
+    });
+    const days = calcDaysOr400(startDate, endDate, unit, data.holidays, hours);
     if (days <= 0) {
       throw badRequest('所选日期不包含可扣假的工作日');
     }
@@ -683,11 +751,14 @@ oaRouter.post(
         fail('日期格式不正确');
         continue;
       }
-      if (!(leaveUnits as readonly string[]).includes(row.unit)) {
-        fail(`单位无效：${row.unit}`);
+      let unit: LeaveUnit;
+      let hours: number | undefined;
+      try {
+        ({ unit, hours } = parseImportLeaveUnit(row));
+      } catch (error) {
+        fail(error instanceof Error ? error.message : `单位无效：${row.unit}`);
         continue;
       }
-      const unit = row.unit as LeaveUnit;
       const isAuto = row.type === 'auto';
       if (!isAuto && !(leaveTypes as readonly string[]).includes(row.type)) {
         fail(`类型无效：${row.type}`);
@@ -695,7 +766,14 @@ oaRouter.post(
       }
       let days: number;
       try {
-        days = calculateLeaveDays(row.startDate, row.endDate, unit, getHolidayDateSet(data.holidays), getWorkdayDateSet(data.holidays));
+        days = calculateLeaveDays(
+          row.startDate,
+          row.endDate,
+          unit,
+          getHolidayDateSet(data.holidays),
+          getWorkdayDateSet(data.holidays),
+          hours,
+        );
       } catch (error) {
         fail(error instanceof Error ? error.message : '休假天数计算失败');
         continue;
