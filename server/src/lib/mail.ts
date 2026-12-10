@@ -44,14 +44,43 @@ export interface MailPayload {
   html?: string;
 }
 
+async function sendViaResend(cfg: RuntimeMailConfig, payload: MailPayload) {
+  const res = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${cfg.resendApiKey}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      from: cfg.from,
+      to: [payload.to],
+      subject: payload.subject,
+      text: payload.text,
+      html: payload.html,
+    }),
+  });
+  if (!res.ok) {
+    const body = await res.text().catch(() => '');
+    throw new Error(`Resend 发送失败 (${res.status}): ${body.slice(0, 300)}`);
+  }
+  return { ok: true, transport: 'resend' as const };
+}
+
 export async function sendMail(payload: MailPayload) {
+  const cfg = await getRuntimeMailConfig();
+  if (cfg?.provider === 'resend') {
+    if (!cfg.from) {
+      throw new Error('Resend 配置不完整:请设置 MAIL_FROM。');
+    }
+    return sendViaResend(cfg, payload);
+  }
   const cached = await getTransporter();
   if (!cached) {
     if (env.NODE_ENV !== 'test') {
-      throw new Error('未启用 SMTP，无法发送邮件验证码或通知。请配置 MAIL_ENABLED=true 和 MAIL_*。');
+      throw new Error('未启用邮件发送，无法发送邮件验证码或通知。请配置 MAIL_ENABLED=true 和 RESEND_API_KEY 或 MAIL_*。');
     }
     console.log(
-      `[简记][MAIL:TEST] 收件人=${payload.to} 主题="${payload.subject}"\n内容:\n${payload.text ?? payload.html ?? ''}`,
+      `[Workloom][MAIL:TEST] 收件人=${payload.to} 主题="${payload.subject}"\n内容:\n${payload.text ?? payload.html ?? ''}`,
     );
     return { ok: true, transport: 'log' as const };
   }
@@ -65,7 +94,7 @@ export async function sendMail(payload: MailPayload) {
   return { ok: true, transport: 'smtp' as const };
 }
 
-export function renderCodeMail(code: string, purpose: string) {
+export function renderCodeMail(code: string, purpose: string, brandName = '文档中心') {
   const purposeLabel: Record<string, string> = {
     register: '注册账号',
     bind_email: '绑定邮箱',
@@ -74,7 +103,7 @@ export function renderCodeMail(code: string, purpose: string) {
   };
   const label = purposeLabel[purpose] ?? '邮箱验证';
   return {
-    subject: `[简记] ${label}验证码：${code}`,
+    subject: `[${brandName}] ${label}验证码：${code}`,
     text: `您好，您的验证码为 ${code}，用于${label}，10 分钟内有效。如非本人操作请忽略。`,
     html: `
       <div style="font-family: -apple-system, system-ui, sans-serif; line-height:1.6;">

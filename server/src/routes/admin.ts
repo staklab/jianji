@@ -7,9 +7,16 @@ import { asyncHandler, HttpError } from '../lib/asyncHandler.js';
 import { requireAuth, requireAdmin } from '../middleware/auth.js';
 import { hashPassword, generateNumericCode } from '../lib/hash.js';
 import { sendMail } from '../lib/mail.js';
+import { getMailBrandName } from '../lib/systemSettings.js';
 import { createBackupPayload, createMigrationPayload, restoreBackupPayload, restoreMigrationPayload } from '../lib/backup.js';
 import { contentDispositionAttachment } from '../lib/filename.js';
 import { env } from '../env.js';
+import {
+  aggregateSessionsByUser,
+  getLiveTimelineLinks,
+  listReadingUsers,
+  resolveReadingTitles,
+} from '../lib/readingStats.js';
 
 export const adminRouter = Router();
 adminRouter.use(requireAuth, requireAdmin);
@@ -26,7 +33,8 @@ adminRouter.post(
         text: z.string().max(4000).optional(),
       })
       .parse(req.body);
-    const subject = body.subject || '[简记] 测试邮件';
+    const brandName = await getMailBrandName();
+    const subject = body.subject || `[${brandName}] 测试邮件`;
     const text =
       body.text ||
       '这是一封测试邮件，用于校验系统 SMTP 配置是否可用。\n\n如果你收到这封邮件，说明配置正确。';
@@ -65,6 +73,7 @@ adminRouter.get(
           id: true,
           email: true,
           name: true,
+          company: true,
           role: true,
           status: true,
           avatarUrl: true,
@@ -125,7 +134,7 @@ adminRouter.post(
   asyncHandler(async (req, res) => {
     const target = await prisma.user.findUnique({ where: { id: req.params.id } });
     if (!target) throw new HttpError(404, '用户不存在', 'NOT_FOUND');
-    const newPassword = `Jianji@${generateNumericCode(8)}`;
+    const newPassword = `Docs@${generateNumericCode(8)}`;
     await prisma.user.update({
       where: { id: target.id },
       data: { passwordHash: await hashPassword(newPassword) },
@@ -157,7 +166,7 @@ adminRouter.post(
     const email = body.email.toLowerCase();
     const exists = await prisma.user.findUnique({ where: { email } });
     if (exists) throw new HttpError(409, '该邮箱已注册', 'EMAIL_TAKEN');
-    const password = body.password ?? `Jianji@${generateNumericCode(8)}`;
+    const password = body.password ?? `Docs@${generateNumericCode(8)}`;
     const user = await prisma.user.create({
       data: {
         email,
@@ -291,7 +300,10 @@ const DEFAULT_SETTINGS: Record<string, string> = {
   allow_public_register: 'true',
   default_workspace_name: '我的空间',
   max_upload_mb: '25',
-  brand_name: '简记',
+  brand_name: '文档中心',
+  company_name: '文档中心',
+  oa_url: 'https://2dqy-oa.2dqy.com/calendar',
+  register_invite_code: '',
   latest_version: '',
 };
 
@@ -370,7 +382,7 @@ async function fetchLatestUpdateInfo() {
       source: env.JIANJI_UPDATE_CHECK_URL,
     };
   } catch (err) {
-    console.warn('[简记] 版本检测失败：', (err as Error).message);
+    console.warn('[Workloom] 版本检测失败：', (err as Error).message);
     return { version: '', commit: '', source: 'failed' };
   } finally {
     clearTimeout(timer);
@@ -399,17 +411,18 @@ async function broadcastMaintenanceNotification(input: {
   });
   let emails = 0;
   let emailErrors = 0;
+  const brandName = await getMailBrandName();
   for (const u of users) {
     try {
       await sendMail({
         to: u.email,
-        subject: `[简记] ${input.title}`,
-        text: `${input.body}\n\n此邮件由简记系统维护通知自动发送。`,
+        subject: `[${brandName}] ${input.title}`,
+        text: `${input.body}\n\n此邮件由${brandName}系统维护通知自动发送。`,
       });
       emails += 1;
     } catch (err) {
       emailErrors += 1;
-      console.warn('[简记] 维护通知邮件发送失败：', u.email, (err as Error).message);
+      console.warn('[Workloom] 维护通知邮件发送失败：', u.email, (err as Error).message);
     }
   }
   return { users: users.length, emails, emailErrors };
@@ -445,7 +458,14 @@ adminRouter.put(
         actorId: req.user!.id,
         action: 'UPDATE_SETTINGS',
         target: 'system',
-        metaJson: JSON.stringify(Object.fromEntries(entries)),
+        metaJson: JSON.stringify(
+          Object.fromEntries(
+            entries.map(([key, value]) => [
+              key,
+              key === 'register_invite_code' && value ? '[REDACTED]' : value,
+            ]),
+          ),
+        ),
       },
     });
     res.json({ ok: true });
@@ -478,7 +498,7 @@ adminRouter.get(
     const payload = await createBackupPayload();
     const stamp = payload.exportedAt.slice(0, 19).replace(/[:T]/g, '-');
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
-    res.setHeader('Content-Disposition', contentDispositionAttachment(`jianji-backup-${stamp}.json`));
+    res.setHeader('Content-Disposition', contentDispositionAttachment(`workloom-backup-${stamp}.json`));
     res.json(payload);
   }),
 );
@@ -489,7 +509,7 @@ adminRouter.get(
     const payload = await createMigrationPayload();
     const stamp = payload.exportedAt.slice(0, 19).replace(/[:T]/g, '-');
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
-    res.setHeader('Content-Disposition', contentDispositionAttachment(`jianji-migration-${stamp}.json`));
+    res.setHeader('Content-Disposition', contentDispositionAttachment(`workloom-migration-${stamp}.json`));
     res.json(payload);
   }),
 );
@@ -660,3 +680,277 @@ adminRouter.get(
     res.json({ list, total, page: q.page, pageSize: q.pageSize });
   }),
 );
+
+// ----- 回收站：公共知识库文档软删除恢复与彻底清理 -----
+
+const TRASH_RETAIN_DAYS = 30;
+
+adminRouter.get(
+  '/trash',
+  asyncHandler(async (req, res) => {
+    const q = z
+      .object({
+        page: z.coerce.number().int().min(1).default(1),
+        pageSize: z.coerce.number().int().min(1).max(100).default(20),
+      })
+      .parse(req.query);
+    // 惰性清理：超过保留期的软删除文档彻底删除
+    const expireBefore = new Date(Date.now() - TRASH_RETAIN_DAYS * 24 * 60 * 60 * 1000);
+    await prisma.document.deleteMany({ where: { deletedAt: { lt: expireBefore } } });
+
+    const [total, list] = await Promise.all([
+      prisma.document.count({ where: { deletedAt: { not: null } } }),
+      prisma.document.findMany({
+        where: { deletedAt: { not: null } },
+        orderBy: { deletedAt: 'desc' },
+        skip: (q.page - 1) * q.pageSize,
+        take: q.pageSize,
+        select: {
+          id: true,
+          title: true,
+          workspaceId: true,
+          parentId: true,
+          deletedAt: true,
+          workspace: { select: { id: true, name: true, kind: true } },
+          deletedBy: { select: { id: true, email: true, name: true } },
+          createdBy: { select: { id: true, email: true, name: true } },
+        },
+      }),
+    ]);
+    const items = list.map((d) => ({
+      ...d,
+      remainDays: d.deletedAt
+        ? Math.max(
+            0,
+            Math.ceil(
+              (d.deletedAt.getTime() + TRASH_RETAIN_DAYS * 24 * 60 * 60 * 1000 - Date.now()) /
+                (24 * 60 * 60 * 1000),
+            ),
+          )
+        : 0,
+    }));
+    res.json({ list: items, total, page: q.page, pageSize: q.pageSize });
+  }),
+);
+
+adminRouter.post(
+  '/trash/:id/restore',
+  asyncHandler(async (req, res) => {
+    const doc = await prisma.document.findUnique({
+      where: { id: req.params.id },
+      select: { id: true, title: true, parentId: true, deletedAt: true },
+    });
+    if (!doc || !doc.deletedAt) throw new HttpError(404, '回收站中无此文档', 'NOT_FOUND');
+
+    // 恢复整条父链：若父文件夹也被软删，一并恢复，避免恢复后变成孤儿
+    let cursor = doc.parentId;
+    const parentChain: string[] = [];
+    const visited = new Set<string>();
+    while (cursor && !visited.has(cursor)) {
+      visited.add(cursor);
+      const parent = await prisma.document.findUnique({
+        where: { id: cursor },
+        select: { id: true, parentId: true, deletedAt: true },
+      });
+      if (!parent) break;
+      if (parent.deletedAt) parentChain.push(parent.id);
+      cursor = parent.parentId;
+    }
+    if (parentChain.length) {
+      await prisma.document.updateMany({
+        where: { id: { in: parentChain } },
+        data: { deletedAt: null, deletedById: null },
+      });
+    }
+    const restored = await prisma.document.update({
+      where: { id: doc.id },
+      data: { deletedAt: null, deletedById: null },
+    });
+    await prisma.auditLog.create({
+      data: {
+        actorId: req.user!.id,
+        action: 'RESTORE_DOC',
+        target: doc.id,
+        metaJson: JSON.stringify({ title: doc.title }),
+      },
+    });
+    res.json({ doc: restored, restoredParents: parentChain.length });
+  }),
+);
+
+adminRouter.delete(
+  '/trash/:id',
+  asyncHandler(async (req, res) => {
+    const doc = await prisma.document.findUnique({
+      where: { id: req.params.id },
+      select: { id: true, title: true, deletedAt: true },
+    });
+    if (!doc || !doc.deletedAt) throw new HttpError(404, '回收站中无此文档', 'NOT_FOUND');
+    await prisma.document.delete({ where: { id: doc.id } });
+    await prisma.auditLog.create({
+      data: {
+        actorId: req.user!.id,
+        action: 'PURGE_DOC',
+        target: doc.id,
+        metaJson: JSON.stringify({ title: doc.title }),
+      },
+    });
+    res.json({ ok: true });
+  }),
+);
+
+adminRouter.patch(
+  '/users/:id/company',
+  asyncHandler(async (req, res) => {
+    const target = await prisma.user.findUnique({ where: { id: req.params.id } });
+    if (!target) throw new HttpError(404, '用户不存在', 'NOT_FOUND');
+    const body = z
+      .object({ company: z.string().trim().max(100).nullable() })
+      .parse(req.body);
+    const company = body.company === '' ? null : body.company;
+    const user = await prisma.user.update({
+      where: { id: target.id },
+      data: { company },
+      select: { id: true, email: true, name: true, role: true, status: true, company: true },
+    });
+    await prisma.auditLog.create({
+      data: {
+        actorId: req.user!.id,
+        action: 'UPDATE_USER_COMPANY',
+        target: target.id,
+        metaJson: JSON.stringify({ company }),
+      },
+    });
+    res.json({ user });
+  }),
+);
+
+adminRouter.get(
+  '/reading/links',
+  asyncHandler(async (req, res) => {
+    const links = await prisma.shareLink.findMany({
+      where: { trackViews: true, revokedAt: null },
+      orderBy: { createdAt: 'desc' },
+      include: { createdBy: { select: { name: true } } },
+    });
+    const titles = await resolveReadingTitles(links);
+    const totalUsers = await prisma.user.count();
+    const readerRows = links.length
+      ? await prisma.shareViewSession.groupBy({
+          by: ['linkId', 'userId'],
+          where: { linkId: { in: links.map((l) => l.id) } },
+        })
+      : [];
+    const readersByLink = new Map<string, number>();
+    for (const r of readerRows) {
+      readersByLink.set(r.linkId, (readersByLink.get(r.linkId) ?? 0) + 1);
+    }
+    const list = links
+      .filter((l) => titles.has(`${l.resourceType}:${l.resourceId}`))
+      .map((l) => ({
+        id: l.id,
+        token: l.token,
+        resourceType: l.resourceType,
+        resourceId: l.resourceId,
+        title: titles.get(`${l.resourceType}:${l.resourceId}`)!,
+        creatorName: l.createdBy.name,
+        createdAt: l.createdAt,
+        readers: readersByLink.get(l.id) ?? 0,
+        totalUsers,
+      }));
+    res.json({ list });
+  }),
+);
+
+adminRouter.get(
+  '/reading/by-company',
+  asyncHandler(async (_req, res) => {
+    // 分母口径见 lib/readingStats.getLiveTimelineLinks：只算每日精选时间线里实际放出来的文章。
+    const liveLinks = await getLiveTimelineLinks();
+    const totalLinks = liveLinks.length;
+    const users = await prisma.user.findMany({
+      select: { id: true, company: true },
+    });
+    const accountCountByCompany = new Map<string | null, number>();
+    const readLinkIdsByCompany = new Map<string | null, Set<string>>();
+    for (const u of users) {
+      accountCountByCompany.set(u.company, (accountCountByCompany.get(u.company) ?? 0) + 1);
+      if (!readLinkIdsByCompany.has(u.company)) {
+        readLinkIdsByCompany.set(u.company, new Set());
+      }
+    }
+    if (totalLinks > 0) {
+      const sessionRows = await prisma.shareViewSession.groupBy({
+        by: ['linkId', 'userId'],
+        where: { linkId: { in: liveLinks.map((l) => l.id) } },
+      });
+      const companyByUserId = new Map(users.map((u) => [u.id, u.company]));
+      for (const row of sessionRows) {
+        const company = companyByUserId.get(row.userId);
+        if (company === undefined) continue;
+        readLinkIdsByCompany.get(company)!.add(row.linkId);
+      }
+    }
+    const list = [...accountCountByCompany.entries()].map(([company, accountCount]) => {
+      const readCount = readLinkIdsByCompany.get(company)?.size ?? 0;
+      const percentage = totalLinks === 0 ? 0 : Math.round((readCount / totalLinks) * 1000) / 10;
+      return { company, accountCount, readCount, totalLinks, percentage };
+    });
+    list.sort((a, b) => {
+      if (b.percentage !== a.percentage) return b.percentage - a.percentage;
+      if (a.company === null && b.company !== null) return 1;
+      if (a.company !== null && b.company === null) return -1;
+      if (a.company !== null && b.company !== null && a.company !== b.company) {
+        return a.company.localeCompare(b.company);
+      }
+      return 0;
+    });
+    res.json({ list });
+  }),
+);
+
+adminRouter.get(
+  '/reading/:linkId',
+  asyncHandler(async (req, res) => {
+    const link = await prisma.shareLink.findUnique({
+      where: { id: req.params.linkId },
+      include: { createdBy: { select: { name: true } } },
+    });
+    if (!link) throw new HttpError(404, '分享链接不存在', 'NOT_FOUND');
+    const titles = await resolveReadingTitles([link]);
+    const title = titles.get(`${link.resourceType}:${link.resourceId}`) ?? '';
+    const byUserMap = await aggregateSessionsByUser([link.id]);
+    const users = await listReadingUsers();
+    res.json({
+      link: {
+        id: link.id,
+        token: link.token,
+        resourceType: link.resourceType,
+        resourceId: link.resourceId,
+        title,
+        creatorName: link.createdBy.name,
+        createdAt: link.createdAt,
+      },
+      users: users.map((u) => {
+        const agg = byUserMap.get(u.id);
+        return {
+          id: u.id,
+          name: u.name,
+          email: u.email,
+          company: u.company,
+          agg: agg
+            ? {
+                visits: agg.visits,
+                visibleSec: agg.visibleSec,
+                activeSec: agg.activeSec,
+                scrollSec: agg.scrollSec,
+                maxScrollDepth: agg.maxScrollDepth,
+                lastSeenAt: agg.lastSeenAt.toISOString(),
+              }
+            : null,
+        };
+      }),
+    });
+  }),
+);
+

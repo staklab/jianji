@@ -12,6 +12,7 @@ model User {
   email           String     @unique
   passwordHash    String
   name            String
+  company         String?
   avatarUrl       String?
   role            String     @default("USER")
   status          String     @default("ACTIVE")
@@ -22,6 +23,7 @@ model User {
 
   workspaces      Workspace[] @relation("WorkspaceOwner")
   documents       Document[]  @relation("DocCreator")
+  deletedDocs     Document[]  @relation("DeletedBy")
   permissions     DocumentPermission[]
   tablePermissions TablePermission[]
   todos           TodoItem[]
@@ -30,6 +32,8 @@ model User {
   attachments     Attachment[]
   avatarHistory   UserAvatar[]
   shareLinks      ShareLink[] @relation("ShareLinkCreator")
+  shareViewSessions ShareViewSession[] @relation("ShareViewUser")
+  shareLinkViewers ShareLinkViewer[] @relation("ShareLinkViewerUser")
   documentVersions DocumentVersion[] @relation("DocVersionAuthor")
   documentComments DocumentComment[] @relation("DocCommentAuthor")
   presence        ResourcePresence[]
@@ -41,6 +45,12 @@ model User {
   favoriteDocs    DocumentFavorite[]
   tableForms      TableFormView[]
   sessions        Session[]
+  apiKey          ApiKey?
+  memoryProjects  MemoryProject[] @relation("MemoryProjectCreator")
+  memoryProjectPermissions MemoryProjectPermission[]
+  memoryItemsCreated MemoryItem[] @relation("MemoryItemCreator")
+  memoryItemsUpdated MemoryItem[] @relation("MemoryItemUpdater")
+  htmlPreviews HtmlPreview[] @relation("HtmlPreviewCreator")
 }
 
 model Session {
@@ -56,6 +66,19 @@ model Session {
   createdAt   DateTime  @default(now())
 
   @@index([userId, revokedAt])
+}
+
+model ApiKey {
+  id            String    @id @default(cuid())
+  userId        String    @unique
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  keyHash       String    @unique
+  keyPrefix     String
+  lastUsedAt    DateTime?
+  createdAt     DateTime  @default(now())
+  regeneratedAt DateTime?
+
+  @@index([keyPrefix])
 }
 
 model EmailVerificationCode {
@@ -88,6 +111,8 @@ model Workspace {
   owner     User       @relation("WorkspaceOwner", fields: [ownerId], references: [id], onDelete: Cascade)
   documents Document[]
   tables    TableBase[]
+  memoryProjects MemoryProject[]
+  htmlPreviews HtmlPreview[]
   createdAt DateTime   @default(now())
 
   @@index([kind])
@@ -102,9 +127,16 @@ model Document {
   children      Document[] @relation("DocTree")
   title         String
   contentJson   String   @default("")
+  tags          String   @default("[]")
   isArchived    Boolean  @default(false)
+  isPinned      Boolean  @default(false)
+  pinnedAt      DateTime?
   createdById   String
   createdBy     User     @relation("DocCreator", fields: [createdById], references: [id], onDelete: Cascade)
+  deletedAt     DateTime?
+  deletedById   String?
+  lastEditedById String?
+  deletedBy     User?     @relation("DeletedBy", fields: [deletedById], references: [id], onDelete: SetNull)
   permissions   DocumentPermission[]
   versions      DocumentVersion[]
   comments      DocumentComment[]
@@ -261,13 +293,60 @@ model ShareLink {
   resourceId    String
   role          String    @default("view")
   requireLogin  Boolean   @default(false)
+  trackViews    Boolean   @default(false)
   expiresAt     DateTime?
   createdById   String
   createdBy     User      @relation("ShareLinkCreator", fields: [createdById], references: [id], onDelete: Cascade)
+  views         ShareViewSession[]
+  statsViewers  ShareLinkViewer[]
+  dailyPick     DailyPick?
   revokedAt     DateTime?
   createdAt     DateTime  @default(now())
 
   @@index([resourceType, resourceId])
+}
+
+model DailyPick {
+  id           String    @id @default(cuid())
+  shareLinkId  String    @unique
+  link         ShareLink @relation(fields: [shareLinkId], references: [id], onDelete: Cascade)
+  featuredDate String
+  sortOrder    Int       @default(0)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@index([featuredDate, sortOrder])
+}
+
+model ShareViewSession {
+  id             String    @id @default(cuid())
+  linkId         String
+  link           ShareLink @relation(fields: [linkId], references: [id], onDelete: Cascade)
+  userId         String
+  user           User      @relation("ShareViewUser", fields: [userId], references: [id], onDelete: Cascade)
+  visibleSec     Int       @default(0)
+  activeSec      Int       @default(0)
+  scrollSec      Int       @default(0)
+  maxScrollDepth Int       @default(0)
+  userAgent      String?
+  startedAt      DateTime  @default(now())
+  lastSeenAt     DateTime  @default(now())
+  endedAt        DateTime?
+
+  @@index([linkId, startedAt])
+  @@index([userId])
+}
+
+model ShareLinkViewer {
+  id        String    @id @default(cuid())
+  linkId    String
+  link      ShareLink @relation(fields: [linkId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User      @relation("ShareLinkViewerUser", fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime  @default(now())
+
+  @@unique([linkId, userId])
+  @@index([userId])
 }
 
 model DocumentVersion {
@@ -468,4 +547,159 @@ model MailMessage {
 
   @@unique([accountId, folder, uid])
   @@index([accountId, receivedAt])
+}
+
+model MemoryProject {
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  name        String
+  description String?
+  createdById String
+  createdBy   User      @relation("MemoryProjectCreator", fields: [createdById], references: [id], onDelete: Cascade)
+  deletedAt   DateTime?
+  permissions MemoryProjectPermission[]
+  items       MemoryItem[]
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([workspaceId, deletedAt])
+  @@index([createdById])
+}
+
+model MemoryProjectPermission {
+  id        String        @id @default(cuid())
+  projectId String
+  project   MemoryProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role      String
+  createdAt DateTime      @default(now())
+
+  @@unique([projectId, userId])
+  @@index([userId])
+}
+
+model MemoryItem {
+  id          String        @id @default(cuid())
+  projectId   String
+  project     MemoryProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  kind        String        @default("note")
+  title       String?
+  content     String
+  pinned      Boolean       @default(true)
+  tags        String        @default("[]")
+  source      String?
+  createdById String
+  createdBy   User          @relation("MemoryItemCreator", fields: [createdById], references: [id], onDelete: Cascade)
+  updatedById String?
+  updatedBy   User?         @relation("MemoryItemUpdater", fields: [updatedById], references: [id], onDelete: SetNull)
+  deletedAt   DateTime?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  @@index([projectId, deletedAt, pinned, updatedAt])
+}
+
+model HtmlPreview {
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdById String
+  createdBy   User      @relation("HtmlPreviewCreator", fields: [createdById], references: [id], onDelete: Cascade)
+  title       String
+  entryPath   String
+  fileCount   Int       @default(0)
+  totalSize   Int       @default(0)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  isPinned  Boolean  @default(false)
+  pinnedAt  DateTime?
+
+  @@index([workspaceId])
+  parentId  String?
+  deletedAt DateTime?
+  deletedById String?
+}
+
+// 2dqy-oa 假期管理移植（m21）：日期一律 TEXT 'YYYY-MM-DD'，数字一律 Decimal。
+model OaEmployee {
+  id               Int              @id @default(autoincrement())
+  name             String           @unique
+  hireDate         String?
+  annualAdjustment Decimal          @default(0)
+  compAdjustment   Decimal          @default(0)
+  createdAt        DateTime         @default(now())
+  leaveRecords     OaLeaveRecord[]
+  overtimeRecords  OaOvertimeRecord[]
+  memos            OaMemo[]
+
+  @@map("oa_employees")
+}
+
+model OaHoliday {
+  id        Int      @id @default(autoincrement())
+  date      String
+  region    String
+  name      String
+  isWorkday Boolean  @default(false)
+  source    String   @default("manual")
+  createdAt DateTime @default(now())
+
+  @@unique([date, region])
+  @@map("oa_holidays")
+}
+
+model OaLeaveRecord {
+  id         Int        @id @default(autoincrement())
+  employeeId Int
+  employee   OaEmployee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  type       String
+  unit       String     @default("full")
+  startDate  String
+  endDate    String
+  days       Decimal
+  createdAt  DateTime   @default(now())
+  updatedAt  DateTime   @updatedAt
+
+  @@index([employeeId])
+  @@map("oa_leave_records")
+}
+
+model OaOvertimeRecord {
+  id         Int        @id @default(autoincrement())
+  employeeId Int
+  employee   OaEmployee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  workDate   String
+  hours      Decimal
+  days       Decimal
+  createdAt  DateTime   @default(now())
+
+  @@index([employeeId])
+  @@map("oa_overtime_records")
+}
+
+model OaMemo {
+  id         Int        @id @default(autoincrement())
+  employeeId Int
+  employee   OaEmployee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  memoDate   String
+  content    String
+  createdAt  DateTime   @default(now())
+  updatedAt  DateTime   @updatedAt
+
+  @@index([employeeId])
+  @@map("oa_memos")
+}
+
+model OaOperationLog {
+  id         Int      @id @default(autoincrement())
+  operator   String   @default("人事管理员")
+  action     String
+  targetType String
+  targetId   Int?
+  detail     String
+  createdAt  DateTime @default(now())
+
+  @@map("oa_operation_logs")
 }

@@ -28,7 +28,12 @@ export interface DocNode {
   createdBy?: UserSearchItem;
   workspace?: { id: string; name: string; ownerId: string; kind?: WorkspaceKind };
   isFavorite?: boolean;
+  isPinned?: boolean;
+  pinnedAt?: string;
   favoritedAt?: string;
+  isFolder?: boolean;
+  kind?: 'doc' | 'html';
+  tags?: string[];
 }
 
 export interface DocDetail extends DocNode {
@@ -53,6 +58,7 @@ export interface DocTreeResponse {
   public: DocNode[];
   shared: DocNode[];
   favorites: DocNode[];
+  counts?: Record<'mine' | 'public' | 'shared' | 'favorites', number>;
 }
 
 export interface NotificationItem {
@@ -76,7 +82,7 @@ export interface UserPreferences {
   notifyInApp: boolean;
   notifyEmail: boolean;
   calendarDefaultRemind: number;
-  language: 'zh-CN' | 'en';
+  language: 'zh-CN' | 'en' | 'zh-HK';
   mailListPageSize: number;
   mailSyncLimit: number;
 }
@@ -220,6 +226,7 @@ export interface TableRecord {
 export interface TableBase {
   id: string;
   workspaceId: string;
+  canManage?: boolean;
   name: string;
   templateKey: string | null;
   updatedAt: string;
@@ -239,6 +246,7 @@ export interface AdminUser {
   role: 'USER' | 'ADMIN';
   status: 'ACTIVE' | 'DISABLED';
   avatarUrl: string | null;
+  company: string | null;
   lastLoginAt: string | null;
   createdAt: string;
   emailVerifiedAt: string | null;
@@ -283,10 +291,12 @@ export interface Collaborator {
 export interface ShareLink {
   id: string;
   token: string;
-  resourceType: 'doc' | 'table';
+  resourceType: 'doc' | 'table' | 'html';
   resourceId: string;
   role: 'view' | 'edit';
   requireLogin: boolean;
+  trackViews: boolean;
+  createdBy?: { id: string; name: string; email: string };
   expiresAt: string | null;
   createdAt: string;
   revokedAt: string | null;
@@ -334,6 +344,9 @@ export interface SystemSettings {
   default_workspace_name: string;
   max_upload_mb: string;
   brand_name: string;
+  company_name: string;
+  oa_url: string;
+  register_invite_code: string;
   [k: string]: string;
 }
 

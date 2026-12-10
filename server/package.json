@@ -1,5 +1,5 @@
 {
-  "name": "@jianji/server",
+  "name": "@workloom/server",
   "private": true,
   "version": "0.1.0",
   "license": "MIT",
@@ -17,7 +17,9 @@
     "test:watch": "vitest"
   },
   "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.29.0",
     "@prisma/client": "^5.22.0",
+    "adm-zip": "^0.6.1",
     "bcryptjs": "^2.4.3",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.5",
@@ -51,6 +53,7 @@
     "@types/multer": "^2.1.0",
     "@types/node": "^22.10.0",
     "@types/nodemailer": "^6.4.16",
+    "@types/papaparse": "^5.5.2",
     "@types/supertest": "^6.0.2",
     "@types/turndown": "^5.0.6",
     "prisma": "^5.22.0",

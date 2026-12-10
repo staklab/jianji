@@ -1,19 +1,60 @@
 import type { UserPreferences } from './types';
+import { exactHk, charHk } from './i18nHk';
 
 export type LanguagePreference = UserPreferences['language'];
 
-const LANGUAGE_KEY = 'jianji.language';
+const LANGUAGE_KEY = 'workloom.language';
 
 const exactEn: Record<string, string> = {
-  简记: 'Jianji',
-  '简记 - 个人文档中心': 'Jianji - Personal Workspace',
-  开源文档中心: 'Open-source workspace',
+  Workloom: 'Workloom',
+  '标签': 'Tags',
+  '添加标签': 'Add tag',
+  '按标签筛选': 'Filter by tag',
+  '我的阅读': 'My reading',
+  '打开次数': 'Opens',
+  '活跃时长': 'Active reading time',
+  '滚动时长': 'Scrolling time',
+  '最深滚动': 'Deepest scroll',
+  '最近打开': 'Last opened',
+  '暂无阅读记录': 'No reading records yet',
+  '发表评论': 'Post comment',
+  '登录后参与评论': 'Log in to comment',
+  '已解决': 'Resolved',
+  '评论加载失败，请刷新重试': 'Failed to load comments. Please refresh and try again.',
+  '写下你的回复…': 'Write a reply…',
+  '放大': 'Zoom in',
+  '缩小': 'Zoom out',
+  '适应窗口': 'Fit to window',
+  '上一张': 'Previous image',
+  '下一张': 'Next image',
+  '清除筛选': 'Clear filter',
+  '移除标签': 'Remove tag',
+  文档中心: 'Workspace',
   工作台: 'Dashboard',
   知识库: 'Docs',
+  每日精选: 'Daily Picks',
+  '每天精选的 AI 知识。点开卡片会在新标签页打开分享文章，阅读时长和滚动会被记录下来。': 'A daily selection of AI knowledge. Opening a card opens the shared article in a new tab, and reading time and scrolling are recorded.',
+  '管理员可以在这里调整每篇的日期和顺序。': 'Admins can adjust each item’s date and order here.',
+  '还没有每日精选。分享文章时勾选「记录观看情况」，它就会自动出现在这里。': 'No daily picks yet. When sharing an article, tick “Record views” and it will appear here automatically.',
+  '添加已有记录链接': 'Add a tracked link',
+  '移出时间线': 'Remove from timeline',
+  '查看记录': 'View stats',
+  '记录观看': 'Recorded views',
+  '记录观看情况（开启后需登录才能打开，并记录每位观看者的打开次数与可见时长）': 'Record views (viewers must sign in; records each viewer’s opens and visible time)',
+  上移: 'Move up',
+  下移: 'Move down',
+  已调整日期: 'Date updated',
+  已从时间线移出: 'Removed from timeline',
+  已加入时间线: 'Added to timeline',
+  '没有可加入的记录链接': 'No tracked links available to add',
+  '加入时间线': 'Add to timeline',
+  '只列出勾选了「记录观看情况」的仅查看分享链接，且尚未进入时间线的。加入后默认归到链接创建那一天，之后可以在时间线里改日期。': 'Only view-only share links with “Record views” ticked that are not in the timeline yet are listed. A link joins on its creation day by default, and its date can be changed in the timeline afterwards.',
+  '确定把这篇从时间线移出吗？分享链接本身不会被撤销。': 'Remove this item from the timeline? The share link itself will not be revoked.',
   数据表: 'Tables',
   日历: 'Calendar',
   邮箱: 'Mail',
   最近: 'Recent',
+  '假期日历': 'Holiday Calendar',
   设置: 'Settings',
   帮助: 'Help',
   管理后台: 'Admin',
@@ -36,6 +77,7 @@ const exactEn: Record<string, string> = {
   确定: 'OK',
   确认: 'Confirm',
   简体中文: 'Simplified Chinese',
+  '繁體（粵語）': 'Traditional Chinese (Cantonese)',
   删除: 'Delete',
   添加: 'Add',
   新增: 'New',
@@ -85,9 +127,44 @@ const exactEn: Record<string, string> = {
   // Settings
   个人资料: 'Profile',
   密码与邮箱: 'Password & Email',
+  'AI 与 CLI': 'AI & CLI',
   偏好设置: 'Preferences',
   字体管理: 'Font Management',
   账号安全相关设置: 'Account security settings',
+  '为 AI 客户端、MCP 和命令行创建访问凭证。':
+    'Create access credentials for AI clients, MCP, and command line tools.',
+  '每个用户只有一个 API Key。重建后旧 Key 会立即失效，明文只显示这一次。':
+    'Each user has one API Key. Regenerating it immediately invalidates the old key, and the plaintext is shown only once.',
+  '当前 Key': 'Current Key',
+  最近使用: 'Last Used',
+  从未使用: 'Never used',
+  '还没有 API Key。': 'No API Key yet.',
+  '新 API Key': 'New API Key',
+  '请立即保存。关闭或刷新页面后将无法再次查看明文。':
+    'Save it now. After closing or refreshing this page, the plaintext cannot be viewed again.',
+  '复制 API Key': 'Copy API Key',
+  '生成 API Key': 'Generate API Key',
+  '重建 API Key': 'Regenerate API Key',
+  '删除 API Key': 'Delete API Key',
+  '重建后旧 API Key 会立即失效，继续吗？':
+    'Regenerating will immediately invalidate the old API Key. Continue?',
+  '确认删除当前 API Key？删除后 CLI 和 AI 工具将无法访问。':
+    'Delete the current API Key? CLI and AI tools will no longer be able to access your account.',
+  '新的 API Key 已生成，请立即保存': 'New API Key generated. Save it now.',
+  'API Key 已删除': 'API Key deleted',
+  '远程 MCP': 'Remote MCP',
+  '支持远程 MCP 的客户端可以直接连接 docs-platform，不需要下载源码。':
+    'Clients that support remote MCP can connect directly to docs-platform without downloading the source code.',
+  'MCP 地址': 'MCP URL',
+  客户端配置示例: 'Client Configuration Example',
+  '测试 tools/list': 'Test tools/list',
+  '本地 CLI': 'Local CLI',
+  'CLI 主要用于开发和排查。AI 客户端优先使用远程 MCP 地址。':
+    'The CLI is mainly for development and troubleshooting. AI clients should prefer the remote MCP URL.',
+  环境变量与命令: 'Environment Variables and Commands',
+  'API Key 会以当前用户身份访问文档和数据表。不要把 API Key 写入公开仓库、截图或共享文档。':
+    'The API Key accesses documents and tables as the current user. Do not put it in public repositories, screenshots, or shared documents.',
+  最近重建: 'Last Regenerated',
   修改密码: 'Change Password',
   当前密码: 'Current Password',
   新密码: 'New Password',
@@ -178,6 +255,16 @@ const exactEn: Record<string, string> = {
   '至少 8 位': 'At least 8 characters',
   品牌名称: 'Brand Name',
   登录页与顶部导航显示的名称: 'Name shown on the login page and top navigation',
+  公司名: 'Company Name',
+  显示在侧边栏品牌名称下方: 'Shown below the brand name in the sidebar',
+  注册邀请码: 'Registration Invite Code',
+  新用户必须填写正确邀请码才能注册: 'New users must enter the correct invite code to register',
+  设置后发给需要注册的成员: 'Share this with members who need to register',
+  'OA 地址': 'OA URL',
+  '侧边栏 OA 页面 iframe 加载的 URL': 'URL loaded in the sidebar OA iframe page',
+  新窗口打开: 'Open in New Window',
+  邀请码: 'Invite Code',
+  请输入管理员提供的邀请码: 'Enter the invite code from your administrator',
   默认工作区名称: 'Default Workspace Name',
   新用户注册或被创建时自动生成的工作区名:
     'Workspace name generated for new users',
@@ -268,7 +355,7 @@ const exactEn: Record<string, string> = {
   今天是: 'Today is',
   '今天是 ': 'Today is ',
   '，把重要的事情先完成吧。': ". Let's finish the important things first.",
-  简记用户: 'Jianji User',
+  Workloom用户: 'Workloom User',
   '今日还没有待办，添加一项开始吧': 'No todos today. Add one to get started.',
   今日进度: "Today's Progress",
   添加待办: 'Add Todo',
@@ -303,6 +390,8 @@ const exactEn: Record<string, string> = {
   待保存: 'Unsaved',
   收藏: 'Favorite',
   取消收藏: 'Remove Favorite',
+  置顶: 'Pin to top',
+  取消置顶: 'Unpin',
   打印: 'Print',
   '打印 / 另存为 PDF': 'Print / Save as PDF',
   删除文档: 'Delete Document',
@@ -317,6 +406,12 @@ const exactEn: Record<string, string> = {
   网格: 'Grid',
   树形: 'Tree',
   导入文件: 'Import File',
+  复制到公共知识库: 'Copy to Public Docs',
+  文件夹名称: 'Folder Name',
+  文件夹: 'Folder',
+  移动到文件夹: 'Move to Folder',
+  公共知识库根目录: 'Public Docs Root',
+  移动: 'Move',
   我的知识库: 'My Docs',
   我的私人知识库: 'My Private Docs',
   仅自己可见: 'Only visible to you',
@@ -480,15 +575,15 @@ const exactEn: Record<string, string> = {
   显示名称: 'Display Name',
   管理员邮箱: 'Admin Email',
   管理员密码: 'Admin Password',
-  首次配置简记: 'First-time Jianji Setup',
+  首次配置Workloom: 'First-time Workloom Setup',
   需要初始化密钥: 'Setup Token Required',
   正在检查初始化状态: 'Checking setup status',
   '正在检查初始化状态…': 'Checking setup status...',
   完成配置: 'Complete Setup',
   页面走丢了: 'Page not found.',
   '页面走丢了。': 'Page not found.',
-  '登录简记，开始你的工作': 'Log in to Jianji and start your work',
-  '登录简记，开始你的工作。': 'Log in to Jianji and start your work.',
+  '登录Workloom，开始你的工作': 'Log in to Workloom and start your work',
+  '登录Workloom，开始你的工作。': 'Log in to Workloom and start your work.',
   还没有账号: 'No account yet',
   '还没有账号？': 'No account yet?',
   忘记密码: 'Forgot password',
@@ -572,7 +667,7 @@ const exactEn: Record<string, string> = {
   加入协作: 'Join Collaboration',
   已加入协作: 'Joined collaboration',
   无法打开分享内容: 'Cannot open shared content',
-  '简记 · 公开表单': 'Jianji · Public Form',
+  'Workloom · 公开表单': 'Workloom · Public Form',
   由表单创建者邀请你填写: 'Invited by the form creator',
   '提交成功，感谢你的反馈': 'Submitted successfully. Thank you for your feedback',
   '提交成功，感谢你的反馈！': 'Submitted successfully. Thank you for your feedback!',
@@ -600,13 +695,343 @@ const exactEn: Record<string, string> = {
   '例如 Inter, Noto Sans SC': 'For example, Inter or Noto Sans SC',
   字体来源: 'Font Source',
   '官网链接、字体文件 URL 或开源仓库地址': 'Official site, font file URL, or open-source repository URL',
-  '我已确认拥有该字体在当前使用场景下的合法授权，且不会与简记开源协议或本机部署冲突。':
-    'I confirm I have the legal right to use this font in the current scenario and that it does not conflict with the Jianji open-source license or this deployment.',
+  '我已确认拥有该字体在当前使用场景下的合法授权，且不会与当前部署的使用要求冲突。':
+    'I confirm I have the legal right to use this font in the current scenario and that it does not conflict with this deployment.',
   添加字体: 'Add Font',
   保存中: 'Saving',
   '保存中…': 'Saving...',
   保存修改: 'Save Changes',
   历史头像: 'Avatar History',
+  回收站: 'Trash',
+  '公共知识库中被删除的文档，保留 30 天后自动清理':
+    'Deleted documents from the public workspace are retained for 30 days before automatic cleanup.',
+  删除人: 'Deleted By',
+  删除时间: 'Deleted At',
+  剩余保留: 'Retained For',
+  恢复: 'Restore',
+  彻底删除: 'Purge',
+  回收站为空: 'Trash is empty',
+  '恢复到原位置': 'restore to its original location',
+  '彻底删除（不可恢复）': 'Permanently delete (irreversible)',
+  '已彻底删除': 'Permanently deleted',
+  '已恢复到原位置': 'Restored to its original location',
+  '确认恢复文档': 'Restore document',
+  '将还原到其原位置。': 'It will be restored to its original location.',
+  '确认彻底删除': 'Confirm permanent deletion',
+  恢复文档: 'Restore document',
+  '彻底删除文档': 'Purge document',
+  '移动到公共知识库': 'Move to Public Workspace',
+  '已移动到公共知识库': 'Moved to public workspace',
+  '已复制到公共知识库': 'Copied to public workspace',
+  '移到我的私密空间': 'Move to My Private Space',
+  '转为私密': 'Make Private',
+  '已移到我的私密空间': 'Moved to my private space',
+  "项目记忆": "Project Memory",
+  "为每个项目沉淀事实、决策与偏好，供 Claude、ChatGPT、Cursor 等 AI 工具通过 MCP 读取和写入。": "Capture facts, decisions and preferences for each project, so AI tools like Claude, ChatGPT and Cursor can read and write them via MCP.",
+  "我的项目": "My Projects",
+  "公共项目": "Public Projects",
+  "新建项目": "New Project",
+  "新建项目记忆": "New Project Memory",
+  "搜索项目名称或简介…": "Search by project name or summary...",
+  "还没有人把项目共享给你。": "No one has shared a project with you yet.",
+  "还没有公共项目，新建一个团队共享的项目记忆吧。": "No public projects yet. Create a project memory for the team to share.",
+  "还没有项目，点击「新建项目」开始记录。": "No projects yet. Click \"New Project\" to start capturing.",
+  "公共": "Public",
+  "私人": "Private",
+  "条记忆": "memories",
+  "项目名称": "Project Name",
+  "例如：官网改版、Workloom 开发": "e.g. Website redesign, Workloom development",
+  "项目背景、目标，AI 读取记忆时会一并看到": "Project background and goals — AI sees this when reading the memory",
+  "可见范围": "Visibility",
+  "仅自己和邀请的协作者": "Only you and invited collaborators",
+  "团队所有登录用户可查看": "Visible to all signed-in team members",
+  "请输入项目名称": "Please enter a project name",
+  "项目已创建": "Project created",
+  "返回项目记忆": "Back to Project Memory",
+  "项目不存在": "Project not found",
+  "AI 接入": "Connect AI",
+  "协作者": "Collaborators",
+  "复制全部记忆": "Copy All Memories",
+  "复制全部置顶记忆为 Markdown，可粘贴到不支持 MCP 的 AI 平台": "Copy all pinned memories as Markdown, to paste into AI platforms without MCP support",
+  "复制以上信息": "Copy the Above",
+  "已置顶（AI 默认读取），点击取消": "Pinned (read by AI by default) — click to unpin",
+  "未置顶，点击置顶": "Not pinned — click to pin",
+  "置顶（AI 调用 memory_get 时默认读取）": "Pin (read by default when AI calls memory_get)",
+  "仅看置顶（AI 默认读取）": "Pinned only (AI reads these by default)",
+  "搜索内容、标题或标签…": "Search content, title or tags...",
+  "添加记忆": "Add Memory",
+  "编辑记忆": "Edit Memory",
+  '类型': 'Type',
+  "标题（可选）": "Title (optional)",
+  "内容": "Content",
+  "一条记忆只写一件事，例如：数据库使用 SQLite，不引入 Postgres。": "One memory, one thing — e.g. \"The database is SQLite; do not introduce Postgres.\"",
+  "标签（逗号分隔，可选）": "Tags (comma-separated, optional)",
+  "例如：后端, 部署": "e.g. backend, deployment",
+  "请填写记忆内容": "Please enter the memory content",
+  "已添加记忆": "Memory added",
+'已删除': 'Deleted',
+  "已复制": "Copied",
+  "确认删除这条记忆？AI 将不再读取到它。": "Delete this memory? AI will no longer be able to read it.",
+  "项目已删除": "Project deleted",
+  "编辑项目": "Edit Project",
+  "请手动复制": "Copy manually",
+  "更新于": "Updated at",
+  "这个项目还没有记忆。": "This project has no memories yet.",
+  "没有符合筛选条件的记忆。": "No memories match the current filters.",
+  "还没有记忆。点击「添加记忆」，或让 AI 通过 MCP 的 memory_add 写入。": "No memories yet. Click \"Add Memory\", or let AI write one via MCP memory_add.",
+  "事实": "Fact",
+  "决策": "Decision",
+  "偏好": "Preference",
+  "笔记": "Note",
+  "待办": "Todo",
+  "让 AI 读写这个项目的记忆": "Let AI read and write this project's memory",
+  "不支持 MCP 的平台（如 ChatGPT 网页版）：点击「复制全部记忆」，把 Markdown 粘贴到对话或项目说明里。": "Platforms without MCP (e.g. ChatGPT web): click \"Copy All Memories\" and paste the Markdown into the chat or project instructions.",
+  "在支持 MCP 的客户端（Claude Desktop、Cursor、Claude Code 等）中添加远程 MCP，地址使用": "In an MCP-capable client (Claude Desktop, Cursor, Claude Code, etc.), add a remote MCP using this address",
+  "， 认证使用你的 API Key（在": ", and authenticate with your API Key (create one under",
+  "设置 → AI 与 CLI": "Settings → AI & CLI",
+  "生成，含完整配置示例）。": ", which includes a full configuration example).",
+  "什么是项目记忆？": "What is project memory?",
+  "项目记忆是每个项目的长期笔记本：项目背景、关键事实、技术决策和团队偏好都沉淀在这里，人和 AI 随时查阅，不用每次重新交代背景。": "Project memory is a long-term notebook for each project: its background, key facts, technical decisions and team preferences live here, ready for people and AI to consult at any time — no re-briefing needed.",
+  "AI 工具（Claude、Cursor、Claude Code 等）可通过 MCP 直接读写这些记忆：开始工作前先读取掌握上下文，得出新决策时顺手记录，下次无缝衔接。": "AI tools (Claude, Cursor, Claude Code, etc.) can read and write these memories directly via MCP: they read first to pick up context, record new decisions as they happen, and continue seamlessly next time.",
+  "适合记录：事实（背景与现状）、决策（定了什么以及为什么）、偏好（团队约定与禁忌）、笔记（日常记录）、待办（尚未完成的事）。可见范围上，私人项目仅自己与受邀协作者可见，公共项目团队所有登录用户可查看，也可以把某个项目单独共享给指定同事。": "Good things to capture: facts (background and current state), decisions (what was decided and why), preferences (team conventions and taboos), notes (day-to-day records) and todos (what is still outstanding). As for visibility: private projects can be seen only by you and invited collaborators, public projects by every signed-in team member, and any project can be shared with specific colleagues.",
+  'HTML 预览': 'HTML Preview',
+  '上传 HTML 预览': 'Upload HTML Preview',
+  '返回知识库': 'Back to Docs',
+  '返回列表': 'Back to List',
+  '目标位置': 'Target workspace',
+  '标题（不填则用文件名）': 'Title (defaults to file name)',
+  '入口文件（不填则默认取 index.html）': 'Entry file (defaults to index.html)',
+  '入口文件': 'Entry file',
+  '文件（单个预览最大 100MB）': 'File (max 100MB per preview)',
+  '上传并预览': 'Upload and Preview',
+  '上传中…': 'Uploading...',
+  '上传成功': 'Upload successful',
+  '请先选择文件': 'Please select a file first',
+  '请先选择目标位置': 'Please select a target workspace first',
+  '已选择：': 'Selected: ',
+  '还没有 HTML 预览，点右上角上传第一个 demo 吧。': 'No HTML previews yet. Upload your first demo from the top right.',
+  '（公共知识库）': '(Public Knowledge Base)',
+  '（私人空间）': '(Private Space)',
+  ' 个文件': ' files',
+  '入口：': 'Entry: ',
+  '重新上传': 'Re-upload',
+  '删除 HTML 预览': 'Delete HTML Preview',
+  '删除后文件和分享链接一并失效，无法恢复。确定删除吗？': 'Deleting removes the files and invalidates share links. This cannot be undone. Are you sure?',
+  '分享 HTML 预览': 'Share HTML Preview',
+  '对方打开这个链接就是裸预览，不用登录、没有平台按钮；链接可随时撤销。': 'Opening this link shows the bare preview: no login, no platform buttons. The link can be revoked anytime.',
+  '链接已复制': 'Link copied',
+  '复制失败，请手动复制': 'Copy failed, please copy it manually',
+  '已重新上传': 'Re-uploaded',
+  '该预览不存在或无权查看。': 'This preview does not exist or you have no access.',
+  '上传 HTML demo 或打包好的文件夹，原样查看效果。': 'Upload an HTML demo or a zipped folder and view it as-is.',
+  '支持单个 .html / .htm 文件，或打包好的 .zip；zip 内的目录结构和相对引用会原样保留。': 'Supports a single .html / .htm file or a zipped folder; directory structure and relative references inside the zip are preserved.',
+  '链接已撤销': 'Link revoked',
+  '上传 HTML': 'Upload HTML',
+  '已移动 HTML 预览': 'HTML preview moved',
+  '重命名 HTML 预览': 'Rename HTML preview',
+  '请输入新的预览标题：': 'Enter a new preview title:',
+  '选择 HTML 或 ZIP 文件': 'Select HTML or ZIP files',
+  '单个 .html/.htm 文件，或打包好的 .zip；zip 内的目录结构和相对引用会原样保留。上传后出现在当前文件夹。': 'A single .html/.htm file, or a packaged .zip; the folder structure and relative references inside the zip are preserved. It will appear in the current folder after upload.',
+  '待上传文件': 'Files to upload',
+
+  // OA 假期日历
+  '员工假期': "Employee Leave",
+  '数据维护': "Data Maintenance",
+  '日历视图': "Calendar view",
+  '员工余额、休假与调休': "Employee balances, leave and comp time",
+  '员工、假期与同步': "Employees, holidays and sync",
+  '搜索员工': "Search employee",
+  '全部类型': "All types",
+  '请假': "Personal leave",
+  '调假': "Adjusted leave",
+  '调休': "Comp time",
+  '年假': "Annual leave",
+  '全部地区': "All regions",
+  '大陆': "Mainland",
+  '香港': "Hong Kong",
+  '大陆假日': "Mainland holiday",
+  '香港假日': "Hong Kong holiday",
+  '两地同休': "Both regions off",
+  '手动假日': "Manual holiday",
+  '上午半天': "Morning half day",
+  '下午半天': "Afternoon half day",
+  '自定义小时': 'Custom hours',
+  '自定义小时数': 'Leave hours',
+  '自定义小时快捷选项': 'Custom hours quick options',
+  '请填写自定义小时数': 'Please fill in the custom hours',
+  '自定义小时数须为 0.5 的倍数，且不超过 24 小时':
+    'Custom hours must be in 0.5-hour increments and no more than 24 hours',
+  '自定义小时只支持选择同一天': 'Custom hours can only be selected for a single day',
+  '自定义小时数无效': 'Invalid custom hours',
+  '按 8 小时折算 1 天，支持输入半小时。':
+    'Converted at 8 hours = 1 day; half hours are supported.',
+  '上月': "Previous month",
+  '下月': "Next month",
+  '今日': "Today",
+  '放大日历': "Expand calendar",
+  '收起日历': "Collapse calendar",
+  '选择年份': "Select year",
+  '当日动态': "Today's activity",
+  '当天暂无员工休假或加班登记': "No leave or overtime records for this day",
+  '本月假期': "Holidays this month",
+  '本月暂无假期配置': "No holidays configured this month",
+  '导出 JSON': 'Export JSON',
+  '半年': '6 months',
+  '一年': '12 months',
+  '导出范围': 'Export range',
+  '补班': "Make-up workday",
+  '补班日': "Make-up workday",
+  '当前员工': "Current employee",
+  '本月已休': "Taken this month",
+  '本年已休': "Taken this year",
+  '年假余额': "Annual leave balance",
+  '调休余额': "Comp time balance",
+  '总可用': "Total available",
+  '新增休假': "Add leave",
+  '用于实际休哪一天；加班请使用下方登记': "Record the actual days off; use the overtime form below for overtime",
+  '自动扣假': "Auto deduct",
+  '选择员工': "Select employee",
+  '开始日期': "Start date",
+  '结束日期': "End date",
+  '加班登记': "Overtime",
+  '记录工作日、周末或节假日加班，按 8 小时折算 1 天调休': "Record overtime on workdays, weekends or holidays; 8 hours converts to 1 day of comp time",
+  '加班小时数': "Overtime hours",
+  '实际加班小时数会自动折算为调休余额，支持输入半小时。': "Overtime hours are automatically converted to comp time balance; half hours are supported.",
+  '新增加班': "Add overtime",
+  '员工假期设置': "Employee leave settings",
+  '年假按入职周年累计，每满一年自动增加 5 天；调整输入单位为天（如 0.25），统计时长按 8 小时=1 天显示为 d/h': "Annual leave accrues by hire anniversary, +5 days per full year; adjustments are in days (e.g. 0.25); durations show as d/h at 8 hours = 1 day",
+  '员工': "Employee",
+  '入职日期': "Hire date",
+  '年假调整（天）': "Annual adjustment (days)",
+  '累计新增': "Accrued",
+  '累计已用': "Used to date",
+  '调休调整（天）': "Comp adjustment (days)",
+  '调休产生': "Comp earned",
+  '调休已用': "Comp used",
+  '休假记录': "Leave records",
+  '搜索或筛选后显示匹配结果': "Shows records matching the search or filters",
+  '暂无匹配休假记录': "No matching leave records",
+  '加班明细': "Overtime details",
+  '登记后会增加该员工调休余额，并显示到日历中': "Adds to the employee’s comp balance and shows on the calendar",
+  '暂无加班登记': "No overtime records",
+  '加班日期': "Overtime date",
+  '加班小时': "Overtime hours",
+  '折算调休': "Comp time earned",
+  '备忘录': "Memos",
+  '记录某人某天加班几小时，或其他需要备注的事情': "Record someone’s overtime hours on a day, or anything else worth noting",
+  '备忘录月份': "Memo month",
+  '新增备忘': "Add memo",
+  '本月暂无备忘录': "No memos this month",
+  '员工列表': "Employee list",
+  '当前台账员工': "Employees on file",
+  '暂无员工': "No employees yet",
+  '入职日期：': "Hire date: ",
+  '未设置': "Not set",
+  '新增员工': "Add employee",
+  '先建员工，建完后到员工假期页维护假期额度': "Add employees first, then manage their leave balances on the Employee Leave page",
+  '员工姓名': "Employee name",
+  '节假日同步': "Holiday sync",
+  '同步中国大陆及香港假期，也可手动维护特殊日期': "Sync mainland China and Hong Kong holidays; special dates can also be maintained manually",
+  '香港 1823 官方 iCal；大陆法定节假日调休补班 iCal。': "Hong Kong 1823 official iCal; mainland statutory holiday iCal (with make-up workdays).",
+  '手动假期': "Manual holiday",
+  '用于公司特殊放假、补班或临时调整': "For company-wide special days off, make-up workdays or ad-hoc changes",
+  '假期名称': "Holiday name",
+  '设为补班日/特殊上班日': "Make-up workday / special workday",
+  '新增假期': "Add holiday",
+  '导出记录': "Export records",
+  '备份全部': "Back up all",
+  '删除假期': "Delete holiday",
+  '删除加班登记': "Delete overtime record",
+  '删除备忘': "Delete memo",
+  '上一页': "Previous page",
+  '下一页': "Next page",
+  '单位': "Unit",
+  '时长': "Duration",
+  '编辑休假记录': "Edit leave record",
+  '导入休假': "Import leave",
+  '下载模板': "Download template",
+  '选择 Excel 文件': "Choose an Excel file",
+  '模板字段：姓名、开始日期、结束日期、单位、类型': "Template columns: Name, Start date, End date, Unit, Type",
+  '模板字段：姓名、开始日期、结束日期、单位、类型。单位填写“全天 / 上午半天 / 下午半天 / 自定义小时数（填数字或 2h）”，类型填写“请假 / 调假 / 调休 / 年假 / 自动扣假”。':
+    'Template columns: Name, Start date, End date, Unit, Type. Unit: “Full day / Morning half day / Afternoon half day / custom hours (a number or 2h)”; Type: “Personal / Adjusted / Comp / Annual / Auto deduct”.',
+  '单位填写“全天 / 上午半天 / 下午半天 / 自定义小时数（填数字或 2h）”，类型填写“请假 / 调假 / 调休 / 年假 / 自动扣假”。':
+    'Unit: “Full day / Morning half day / Afternoon half day / custom hours (a number or 2h)”; Type: “Personal / Adjusted / Comp / Annual / Auto deduct”.',
+  '确认导入': "Confirm import",
+  '失败行：': "Failed rows:",
+  '仅支持 .xlsx 文件': "Only .xlsx files are supported",
+  '解析失败，请检查文件格式': "Failed to parse the file. Please check the format.",
+  '员工不存在': "Employee does not exist",
+  '日期无效': "Invalid date",
+  '单位无效': "Invalid unit",
+  '类型无效': "Invalid type",
+  '开始日期不能晚于结束日期': "Start date must not be after end date",
+  '姓名为空': "Name is empty",
+  '操作日志': "Operation logs",
+  '最新在前': "Newest first",
+  '暂无操作日志': "No operation logs",
+  '操作人': "Operator",
+  '导出个人明细': "Export personal detail",
+  '导出全员汇总': "Export company summary",
+  '报表': "Reports",
+  '个人休假明细报表与全员休假汇总统计表': "Personal leave detail report and company leave summary",
+  '请选择要导出的员工': "Please select an employee to export",
+  '同步完成': "Sync complete",
+  '数据加载失败': "Failed to load data",
+  '请先选择员工': "Please select an employee first",
+  '请先填写开始和结束日期': "Please fill in the start and end dates",
+  '请先填写加班日期': "Please fill in the overtime date",
+  '请填写完整信息': "Please fill in all required fields",
+  '已新增休假': "Leave added",
+  '已新增加班': "Overtime added",
+  '已新增员工': "Employee added",
+  '已新增假期': "Holiday added",
+  '已新增备忘': "Memo added",
+  '已更新休假记录': "Leave record updated",
+  '已更新备忘': "Memo updated",
+  '导入完成': "Import complete",
+  '未找到可导入的有效行': "No valid rows to import",
+  '操作失败': "Operation failed",
+  '行号': "Row",
+  '原因': "Reason",
+  '入职日期开始': "Hire date from",
+  '入职日期结束': "Hire date to",
+  '加班小时快捷选项': "Overtime hours quick options",
+  '视图切换': "Switch view",
+  '类型筛选': "Filter by type",
+  '地区筛选': "Filter by region",
+  '休假类型': "Leave type",
+  '休假单位': "Leave unit",
+  '假期日期': "Holiday date",
+  '假期地区': "Holiday region",
+  '备忘日期': "Memo date",
+  '删除休假记录': "Delete leave record",
+  '去员工假期查看': "View on the Employee Leave page",
+  '仅显示以下日期的记录：': "Showing records for: ",
+  '跟随当前日历月份显示': "Follows the current calendar month",
+  '年假调整': "Annual adjustment",
+  '调休调整': "Comp adjustment",
+  '请填写加班小时数': "Please fill in the overtime hours",
+  '阅读统计': "Reading stats",
+  '文章列表': "Articles",
+  '还没有记录观看情况的分享链接。': "No share links with recorded views yet.",
+  '查看每篇文章的阅读情况，并为每位用户设置公司名。': "View reading stats for each article, and set each user’s company name.",
+  '逐人阅读情况': "Reading by person",
+  '只看未读': "Unread only",
+  '未看': "Not read",
+  '可见时长': "Visible time",
+  '判定': "Verdict",
+  '创建人': "Creator",
+  '创建日期': "Created date",
+  '人员公司设置': "Company settings",
+  '暂无用户': "No users yet",
+  '输入公司名，按回车或点击别处保存': "Type a company name; press Enter or click elsewhere to save",
+  '已读': "Read",
+  '阅读情况': 'Reading',
+  '公司汇总': 'Company summary',
+  '账号数': 'Accounts',
+  '已读文章': 'Articles read',
+  '总文章': 'Total articles',
+  '阅读率': 'Read rate',
 };
 
 const textPatterns: Array<[RegExp, (match: RegExpMatchArray) => string]> = [
@@ -623,18 +1048,26 @@ const textPatterns: Array<[RegExp, (match: RegExpMatchArray) => string]> = [
   [/^(.+) · 累计提交 (\d+)$/, (m) => `${m[1]} · ${m[2]} submissions`],
   [/^(.+) · 累计提交 (\d+) · 已关闭$/, (m) => `${m[1]} · ${m[2]} submissions · Closed`],
   [/^(.+) · 许可证：(.+)$/, (m) => `${translateText(m[1])} · License: ${m[2]}`],
+  [/^共 (\d+) 人 · 第 (\d+) \/ (\d+) 页$/, (m) => `${m[1]} users · Page ${m[2]} / ${m[3]}`],
+  [/^共 (\d+) 条 · 第 (\d+) \/ (\d+) 页$/, (m) => `${m[1]} logs · Page ${m[2]} / ${m[3]}`],
+  [/^共 (\d+) 篇 · 第 (\d+) \/ (\d+) 页$/, (m) => `${m[1]} articles · Page ${m[2]} / ${m[3]}`],
+  [/^共 (\d+) 人 · 已读 (\d+) · 未读 (\d+)$/, (m) => `${m[1]} users · ${m[2]} read · ${m[3]} unread`],
+  [/^第 (\d+) \/ (\d+) 页$/, (m) => `Page ${m[1]} / ${m[2]}`],
   [/^(.+) 页$/, (m) => m[1]],
   [/^登录为 (.+)$/, (m) => `Logged in as ${m[1]}`],
   [/^确认重置 (.+) 的密码？$/, (m) => `Reset the password for ${m[1]}?`],
   [/^(.+) 的新密码$/, (m) => `New password for ${m[1]}`],
   [/^(.+) 的初始密码$/, (m) => `Initial password for ${m[1]}`],
   [/^彻底删除用户 (.+)？该用户的所有数据将一并清除,且不可恢复。$/, (m) => `Permanently delete user ${m[1]}? All data owned by this user will also be removed and cannot be recovered.`],
-  [/^共 (\d+) 人 · 第 (\d+) \/ (\d+) 页$/, (m) => `${m[1]} users · Page ${m[2]} / ${m[3]}`],
-  [/^共 (\d+) 条 · 第 (\d+) \/ (\d+) 页$/, (m) => `${m[1]} logs · Page ${m[2]} / ${m[3]}`],
   [/^(.+) · 创建于 (.+)$/, (m) => `${m[1]} · Created at ${m[2]}`],
+  [/^(.+) · 分享者 (.+) · 分享于 (.+) · 记录观看$/, (m) => `${translateText(m[1])} · Shared by ${m[2]} · Shared on ${m[3]} · Recorded views`],
+  [/^(.+) · 分享者 (.+) · 分享于 (.+)$/, (m) => `${translateText(m[1])} · Shared by ${m[2]} · Shared on ${m[3]}`],
+  [/^创建：(.+) · 最近重建：(.+)$/, (m) => `Created: ${m[1]} · Last regenerated: ${m[2]}`],
+  [/^创建：(.+)$/, (m) => `Created: ${m[1]}`],
   [/^当前版本：(.+)·最新版本：(.+)·(.+)$/, (m) => `Current version: ${m[1]} · Latest version: ${m[2]} · ${translateText(m[3])}`],
   [/^(\d+) 分钟前$/, (m) => `${m[1]} minutes ago`],
   [/^(\d+) 小时前$/, (m) => `${m[1]} hours ago`],
+  [/^(\d+(?:\.\d+)?) 小时$/, (m) => `${m[1]} hours`],
   [/^(\d+) 天前$/, (m) => `${m[1]} days ago`],
   [/^IP (.+)$/, (m) => `IP ${m[1]}`],
   [/^登录 (.+)$/, (m) => `Login ${m[1]}`],
@@ -663,6 +1096,20 @@ const textPatterns: Array<[RegExp, (match: RegExpMatchArray) => string]> = [
   [/^选择(.+)$/, (m) => `Choose ${translateText(m[1])}`],
   [/^删除(.+)$/, (m) => `Delete ${translateText(m[1])}`],
   [/^(.+) 暂无待办$/, (m) => `No todos for ${m[1]}`],
+  [/^创建者：(.+)$/, (m) => `Creator: ${m[1]}`],
+  [/^上传者：(.+)$/, (m) => `Uploader: ${m[1]}`],
+  [/^确认将「(.+)」移动到公共知识库？移动后将从私人知识库移除，所有注册用户可查看。$/, (m) => `Move "${m[1]}" to the public workspace? It will be removed from your private workspace and visible to all registered users.`],
+  [/^已移动 (\d+) 个文档到公共知识库$/, (m) => `Moved ${m[1]} documents to the public workspace`],
+  [/^确认将「(.+)」复制到公共知识库？复制后所有注册用户都可以查看。$/, (m) => `Copy "${m[1]}" to the public workspace? All registered users will be able to view it.`],
+  [/^已复制 (\d+) 个文档到公共知识库$/, (m) => `Copied ${m[1]} documents to the public workspace`],
+  [/^确认将「(.+)」移到你的私密空间？移动后将从公共知识库移除，仅你的管理员账号可访问。$/, (m) => `Move "${m[1]}" to your private space? It will be removed from the public workspace and only your admin account will have access.`],
+  [/^已将 (\d+) 个文档移到私密空间$/, (m) => `Moved ${m[1]} documents to your private space`],
+  [/^确认恢复文档「(.+)」？将还原到其原位置。$/, (m) => `Restore document "${m[1]}"? It will be restored to its original location.`],
+  [/^确认彻底删除文档「(.+)」？此操作不可恢复，文档及其版本、评论、附件将永久消失。$/, (m) => `Permanently delete document "${m[1]}"? This cannot be undone. The document and its versions, comments, and attachments will be permanently lost.`],
+  [/^确认删除项目「(.+)」及其全部记忆？$/, (m) => `Delete project "${m[1]}" and all of its memories?`],
+  [/^已复制 (\d+) 条置顶记忆（Markdown）$/, (m) => `Copied ${m[1]} pinned memories (Markdown)`],
+  [/^创建者 (.+) ·$/, (m) => `Created by ${m[1]} ·`],
+  [/^· 来源 (.+)$/, (m) => `· Source ${m[1]}`],
 ];
 
 const attrNames = ['placeholder', 'title', 'aria-label', 'alt'] as const;
@@ -706,10 +1153,27 @@ function preserveWhitespace(source: string, translated: string) {
   return `${leading}${translated}${trailing}`;
 }
 
+const hkPhrases = Object.keys(exactHk).sort((a, b) => b.length - a.length);
+
+export function convertToHk(value: string): string {
+  let out = value;
+  for (const phrase of hkPhrases) {
+    if (out.includes(phrase)) out = out.split(phrase).join(exactHk[phrase]);
+  }
+  let result = '';
+  for (const ch of out) result += charHk[ch] ?? ch;
+  return result;
+}
+
 export function translateText(value: string, language: LanguagePreference = 'en') {
-  if (language !== 'en') return value;
+  if (language === 'zh-CN') return value;
   const compact = value.trim().replace(/\s+/g, ' ');
   if (!compact) return value;
+  if (language === 'zh-HK') {
+    const exactHkHit = exactHk[compact];
+    if (exactHkHit !== undefined) return preserveWhitespace(value, exactHkHit);
+    return preserveWhitespace(value, convertToHk(compact));
+  }
   const exact = exactEn[compact];
   if (exact !== undefined) return preserveWhitespace(value, exact);
   for (const [pattern, render] of textPatterns) {
@@ -724,13 +1188,21 @@ function translateTextNode(node: Text, language: LanguagePreference) {
   const current = node.nodeValue ?? '';
   let source = originalText.get(node);
   const lastTranslated = translatedText.get(node);
+
+  if (language === 'zh-CN') {
+    const next = lastTranslated !== undefined && current === lastTranslated && source !== undefined ? source : current;
+    originalText.set(node, next);
+    translatedText.delete(node);
+    if (node.nodeValue !== next) node.nodeValue = next;
+    return;
+  }
+
   if (source === undefined || (lastTranslated !== undefined && current !== lastTranslated)) {
     source = current;
     originalText.set(node, source);
   }
-  const next = language === 'en' ? translateText(source, 'en') : source;
-  if (language === 'en') translatedText.set(node, next);
-  else translatedText.delete(node);
+  const next = translateText(source, language);
+  translatedText.set(node, next);
   if (node.nodeValue !== next) node.nodeValue = next;
 }
 
@@ -750,13 +1222,19 @@ function translateAttrs(el: Element, language: LanguagePreference) {
       translatedAttrs.set(el, translatedMap);
     }
     const lastTranslated = translatedMap.get(attr);
+    if (language === 'zh-CN') {
+      const next = lastTranslated !== undefined && current === lastTranslated && map.has(attr) ? map.get(attr)! : current;
+      map.set(attr, next);
+      translatedMap.delete(attr);
+      if (current !== next) el.setAttribute(attr, next);
+      continue;
+    }
     if (!map.has(attr) || (lastTranslated !== undefined && current !== lastTranslated)) {
       map.set(attr, current);
     }
     const source = map.get(attr) ?? current;
-    const next = language === 'en' ? translateText(source, 'en') : source;
-    if (language === 'en') translatedMap.set(attr, next);
-    else translatedMap.delete(attr);
+    const next = translateText(source, 'en');
+    translatedMap.set(attr, next);
     if (current !== next) el.setAttribute(attr, next);
   }
 }
@@ -794,8 +1272,9 @@ function scheduleApply(root: Node = document.body) {
 
 export function installI18nDomTranslator() {
   if (typeof window === 'undefined' || observer) return;
-  const stored = window.localStorage.getItem(LANGUAGE_KEY) as LanguagePreference | null;
-  if (stored === 'en' || stored === 'zh-CN') {
+  const stored = (window.localStorage.getItem(LANGUAGE_KEY) ??
+    window.localStorage.getItem('jianji.language')) as LanguagePreference | null;
+  if (stored === 'en' || stored === 'zh-CN' || stored === 'zh-HK') {
     document.documentElement.dataset.language = stored;
     document.documentElement.lang = stored;
   }
@@ -827,7 +1306,8 @@ export function installI18nDomTranslator() {
 
 export function applyLanguage(language?: LanguagePreference | null) {
   if (typeof document === 'undefined') return;
-  const next: LanguagePreference = language === 'en' ? 'en' : 'zh-CN';
+  const next: LanguagePreference =
+    language === 'en' || language === 'zh-HK' ? language : 'zh-CN';
   document.documentElement.dataset.language = next;
   document.documentElement.lang = next;
   try {

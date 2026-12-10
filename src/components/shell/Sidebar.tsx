@@ -8,11 +8,13 @@ import {
   Plus,
   Shield,
   LogOut,
-  Calendar,
   Mail,
   Clock,
+  BriefcaseBusiness,
   PanelLeftClose,
   PanelLeftOpen,
+  Brain,
+  Sparkles,
 } from 'lucide-react';
 import { useAuthStore } from '../../store/auth';
 import { useUiStore } from '../../store/ui';
@@ -21,10 +23,12 @@ import { BrandLogo } from '../BrandLogo';
 const navItems = [
   { to: '/app/dashboard', label: '工作台', icon: LayoutGrid },
   { to: '/app/docs', label: '知识库', icon: BookOpen },
+  { to: '/app/daily-picks', label: '每日精选', icon: Sparkles },
   { to: '/app/tables', label: '数据表', icon: Table },
-  { to: '/app/calendar', label: '日历', icon: Calendar },
+  { to: '/app/memory', label: '项目记忆', icon: Brain },
   { to: '/app/mail', label: '邮箱', icon: Mail },
   { to: '/app/recent', label: '最近', icon: Clock },
+  { to: '/app/oa', label: '假期日历', icon: BriefcaseBusiness },
   { to: '/app/settings/profile', label: '设置', icon: Settings },
 ];
 
@@ -38,6 +42,7 @@ export function Sidebar({ collapsedOverride }: SidebarProps = {}) {
   const setSidebar = useUiStore((s) => s.setSidebar);
   const collapsedFromStore = useUiStore((s) => s.sidebarCollapsed);
   const toggleCollapsed = useUiStore((s) => s.toggleCollapsed);
+  const setCollapsed = useUiStore((s) => s.setCollapsed);
   const collapsed = collapsedOverride ?? collapsedFromStore;
   const navigate = useNavigate();
 
@@ -85,7 +90,10 @@ export function Sidebar({ collapsedOverride }: SidebarProps = {}) {
           <NavLink
             key={item.to}
             to={item.to}
-            onClick={() => setSidebar(false)}
+            onClick={() => {
+              setSidebar(false);
+              if (item.to === '/app/oa' && !collapsedOverride) setCollapsed(true);
+            }}
             title={collapsed ? item.label : undefined}
             className={({ isActive }) =>
               `w-full flex items-center ${collapsed ? 'justify-center' : 'gap-3 px-3'} py-2.5 rounded-xl text-sm transition-all relative overflow-hidden ${
@@ -122,7 +130,7 @@ export function Sidebar({ collapsedOverride }: SidebarProps = {}) {
       <div className={`${collapsed ? 'p-2' : 'p-4'} space-y-1 mb-2`}>
         {!collapsed && (
           <a
-            href="https://github.com/staklab/jianji"
+            href="https://github.com/bbmy85552/Workloom"
             target="_blank"
             rel="noreferrer"
             className="w-full flex items-center gap-3 px-3 py-2 text-sm text-text-secondary hover:bg-black/5 rounded-xl transition-colors"

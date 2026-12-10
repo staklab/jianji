@@ -1,5 +1,5 @@
 {
-  "name": "jianji",
+  "name": "workloom",
   "private": true,
   "version": "0.1.0",
   "license": "MIT",
@@ -13,7 +13,8 @@
     "lint": "tsc --noEmit",
     "test": "npm --prefix server run test",
     "setup": "npm install && npm --prefix server install && npm --prefix server run prisma:generate && npm --prefix server run prisma:migrate",
-    "deploy": "bash scripts/install.sh"
+    "deploy": "bash scripts/install.sh",
+    "docs-platform": "node scripts/docs-platform-cli.mjs"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.1.14",
@@ -40,11 +41,13 @@
     "@vitejs/plugin-react": "^5.0.4",
     "axios": "^1.7.9",
     "lucide-react": "^0.546.0",
+    "marked": "^18.0.7",
     "papaparse": "^5.5.3",
     "react": "^19.0.1",
     "react-dom": "^19.0.1",
     "react-router-dom": "^7.1.1",
     "vite": "^6.2.3",
+    "xlsx": "^0.18.5",
     "zustand": "^5.0.2"
   },
   "devDependencies": {

@@ -21,7 +21,7 @@ const prefSchema = z.object({
   notifyInApp: z.boolean().optional(),
   notifyEmail: z.boolean().optional(),
   calendarDefaultRemind: z.number().int().min(0).max(60 * 24 * 7).optional(),
-  language: z.enum(['zh-CN', 'en']).optional(),
+  language: z.enum(['zh-CN', 'en', 'zh-HK']).optional(),
   mailListPageSize: z.number().int().min(10).max(100).optional(),
   mailSyncLimit: z.number().int().min(10).max(200).optional(),
 });
@@ -29,7 +29,7 @@ const prefSchema = z.object({
 const DEFAULTS = {
   theme: 'system',
   themeColor: '#5E5CE6',
-  defaultHome: '/app/dashboard',
+  defaultHome: '/app/docs',
   editorFontFamily: null as string | null,
   editorFontSize: 16,
   autoSaveSeconds: 1,

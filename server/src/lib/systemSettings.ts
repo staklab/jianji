@@ -8,6 +8,10 @@ export const SYSTEM_SETTING_KEYS = {
   appUrl: 'app_url',
   allowPublicRegister: 'allow_public_register',
   defaultWorkspaceName: 'default_workspace_name',
+  brandName: 'brand_name',
+  companyName: 'company_name',
+  oaUrl: 'oa_url',
+  registerInviteCode: 'register_invite_code',
   mailEnabled: 'mail_enabled',
   mailHost: 'mail_host',
   mailPort: 'mail_port',
@@ -19,6 +23,8 @@ export const SYSTEM_SETTING_KEYS = {
 
 export interface RuntimeMailConfig {
   enabled: boolean;
+  provider: 'smtp' | 'resend';
+  resendApiKey: string;
   host: string;
   port: number;
   secure: boolean;
@@ -60,31 +66,77 @@ export async function isPublicRegisterAllowed() {
   return toBool(setting.value, env.ALLOW_PUBLIC_REGISTER);
 }
 
+export async function verifyRegisterInviteCode(inviteCode: string) {
+  const setting = await prisma.systemSetting.findUnique({
+    where: { key: SYSTEM_SETTING_KEYS.registerInviteCode },
+  });
+  const expected = setting?.value.trim();
+  if (!expected) return false;
+  return inviteCode.trim() === expected;
+}
+
+export async function getPublicBrandSettings() {
+  const map = await getSystemSettingMap();
+  return {
+    brandName: map[SYSTEM_SETTING_KEYS.brandName]?.trim() || '文档中心',
+    companyName: map[SYSTEM_SETTING_KEYS.companyName]?.trim() || '文档中心',
+    oaUrl: map[SYSTEM_SETTING_KEYS.oaUrl]?.trim() || 'https://2dqy-oa.2dqy.com/calendar',
+    googleClientId: env.GOOGLE_CLIENT_ID,
+  };
+}
+
+export async function getMailBrandName() {
+  const map = await getSystemSettingMap();
+  return (
+    map[SYSTEM_SETTING_KEYS.companyName]?.trim() ||
+    map[SYSTEM_SETTING_KEYS.brandName]?.trim() ||
+    '文档中心'
+  );
+}
+
+// When RESEND_API_KEY is configured, system mail is sent through the Resend
+// API instead of SMTP. The sender falls back to the configured MAIL_FROM only
+// when it is explicitly set in the environment (the DB mail_from may point to
+// the old SMTP mailbox, whose domain Resend cannot send from).
+function applyResendOverride(cfg: RuntimeMailConfig): RuntimeMailConfig {
+  if (!env.RESEND_API_KEY) return cfg;
+  return {
+    ...cfg,
+    provider: 'resend',
+    resendApiKey: env.RESEND_API_KEY,
+    from: process.env.MAIL_FROM ? env.MAIL_FROM : cfg.from,
+  };
+}
+
 export async function getRuntimeMailConfig(): Promise<RuntimeMailConfig | null> {
   const map = await getSystemSettingMap();
   if (map[SYSTEM_SETTING_KEYS.mailEnabled] !== undefined) {
     const enabled = toBool(map[SYSTEM_SETTING_KEYS.mailEnabled], false);
     if (!enabled) return null;
     const passEnc = map[SYSTEM_SETTING_KEYS.mailPassEnc] ?? '';
-    return {
+    return applyResendOverride({
       enabled,
+      provider: 'smtp',
+      resendApiKey: '',
       host: map[SYSTEM_SETTING_KEYS.mailHost] ?? '',
       port: toInt(map[SYSTEM_SETTING_KEYS.mailPort], 465),
       secure: toBool(map[SYSTEM_SETTING_KEYS.mailSecure], true),
       user: map[SYSTEM_SETTING_KEYS.mailUser] ?? '',
       pass: passEnc ? decryptSecret(passEnc) : '',
       from: map[SYSTEM_SETTING_KEYS.mailFrom] ?? '',
-    };
+    });
   }
 
   if (!env.MAIL_ENABLED) return null;
-  return {
+  return applyResendOverride({
     enabled: env.MAIL_ENABLED,
+    provider: 'smtp',
+    resendApiKey: '',
     host: env.MAIL_HOST,
     port: env.MAIL_PORT,
     secure: env.MAIL_SECURE,
     user: env.MAIL_USER,
     pass: env.MAIL_PASS,
     from: env.MAIL_FROM,
-  };
+  });
 }

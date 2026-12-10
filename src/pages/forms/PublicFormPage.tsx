@@ -2,6 +2,29 @@ import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { api, asApiError } from '../../lib/api';
 import type { PublicFormDetail } from '../../lib/types';
+import { DEFAULT_PUBLIC_SETTINGS, fetchPublicSettings } from '../../lib/publicSettings';
+
+interface ChoiceOption {
+  label: string;
+  value: string;
+}
+
+function normalizeChoices(choices: unknown): ChoiceOption[] {
+  if (!Array.isArray(choices)) return [];
+  return choices
+    .map((choice) => {
+      if (typeof choice === 'string') return { label: choice, value: choice };
+      if (choice && typeof choice === 'object') {
+        const item = choice as { label?: unknown; value?: unknown };
+        const value = item.value == null ? '' : String(item.value);
+        const label = item.label == null ? value : String(item.label);
+        if (!value && !label) return null;
+        return { label: label || value, value: value || label };
+      }
+      return null;
+    })
+    .filter((choice): choice is ChoiceOption => !!choice);
+}
 
 export function PublicFormPage() {
   const { token } = useParams<{ token: string }>();
@@ -11,13 +34,19 @@ export function PublicFormPage() {
   const [submitting, setSubmitting] = useState(false);
   const [done, setDone] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [brandName, setBrandName] = useState(DEFAULT_PUBLIC_SETTINGS.brandName);
 
   useEffect(() => {
     if (!token) return;
     void (async () => {
       try {
-        const { data } = await api.get<{ form: PublicFormDetail }>(`/public/forms/${token}`);
+        const [formRes, settings] = await Promise.all([
+          api.get<{ form: PublicFormDetail }>(`/public/forms/${token}`),
+          fetchPublicSettings().catch(() => DEFAULT_PUBLIC_SETTINGS),
+        ]);
+        const { data } = formRes;
         setForm(data.form);
+        setBrandName(settings.brandName);
       } catch (err) {
         setError(asApiError(err).error);
       } finally {
@@ -44,7 +73,7 @@ export function PublicFormPage() {
     <div className="min-h-screen bg-surface flex items-start justify-center py-10 px-4">
       <div className="w-full max-w-xl">
         <div className="text-center mb-6">
-          <div className="text-2xl font-serif font-bold text-text-primary">简记 · 公开表单</div>
+          <div className="text-2xl font-serif font-bold text-text-primary">{brandName} · 公开表单</div>
           <div className="text-xs text-text-secondary mt-1">由表单创建者邀请你填写</div>
         </div>
 
@@ -163,7 +192,7 @@ function FormInput({
     );
   }
   if (field.type === 'select' || field.type === 'multiselect') {
-    const opts = (field.options.choices as { label: string; value: string }[] | undefined) || [];
+    const opts = normalizeChoices(field.options.choices);
     if (opts.length === 0) {
       return (
         <input
